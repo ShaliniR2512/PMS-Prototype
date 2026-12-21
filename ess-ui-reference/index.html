@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#008B8B">
+<title>Index | ESS UI Reference</title>
+<!-- Same stylesheet order as the app: compiled app CSS first, Bootstrap appended after it (see src/bootstrapEss.tsx) -->
+<link rel="stylesheet" href="assets/app/style.css">
+<link rel="stylesheet" href="assets/app/bootstrap.min.css">
+<link rel="stylesheet" href="assets/css/ref.css">
+</head>
+<body>
+<div id="ess-topbar"></div>
+<div class="app-content-shift">
+<div class="container-padding">
+<div class="ref-note"><i class="pi pi-info-circle"></i> UI reference &middot; <b>Index</b> &middot; static mock data</div>
+<div class="breadcrumb-header-container"><div class="breadcrumb-header-left" id="ess-breadcrumb"></div><div class="breadcrumb-header-right"></div></div>
+<div class="ref-card mb-3"><h2 style="color:#085B5B;font-weight:700">ESS Web &ndash; UI reference</h2><p class="mb-0" style="color:#475467">Standalone HTML/CSS/JS versions of selected ESS screens. No build step: open any file in a browser. Styles are the app's own compiled CSS (<code>assets/app/style.css</code> + Bootstrap), behaviour is in <code>assets/js/ess.js</code>, data in <code>assets/js/mock-data.js</code>. See <a href="REPORT.md">REPORT.md</a>.</p></div><div class="ref-hub"><a href="workspace.html"><div class="ref-mod">TA</div><h3>Workspace</h3><p>Requisition assignments grid with scope + status tabs, filter overlay, column chooser, view & action dialogs, All Candidates tab.</p><span class=ref-tag>Data table</span><span class=ref-tag>Tabs</span><span class=ref-tag>Filters</span><span class=ref-tag>Dialogs</span><span class=ref-tag>Dropdown</span><span class=ref-tag>Calendar</span></a><a href="workbench.html"><div class="ref-mod">TA</div><h3>Workbench</h3><p>Overview KPIs and charts, workbench grid with expandable rows, assign-recruiter dialog, internal talent search.</p><span class=ref-tag>Cards/KPI</span><span class=ref-tag>Charts</span><span class=ref-tag>Expandable grid</span><span class=ref-tag>Multiselect</span><span class=ref-tag>Dialogs</span></a><a href="ta-dashboard.html"><div class="ref-mod">TA</div><h3>TA Dashboard</h3><p>Analytics dashboard: KPI cards, charts, filter panel, nested tabs, recruiter cards.</p><span class=ref-tag>Dashboard</span><span class=ref-tag>Charts</span><span class=ref-tag>Cards</span><span class=ref-tag>Tabs</span><span class=ref-tag>Filter panel</span></a><a href="job-requisitions.html"><div class="ref-mod">TA</div><h3>Job Requisition (list / approval)</h3><p>Approval-status tabs, grid with row actions, export, delete confirm, approve/reject comment dialog, history.</p><span class=ref-tag>Data table</span><span class=ref-tag>Action buttons</span><span class=ref-tag>Confirm dialog</span></a><a href="job-requisition-create.html"><div class="ref-mod">TA</div><h3>Job Requisition (creation)</h3><p>Stepper form with validation: inputs, dropdowns, multiselect, date picker, radio, switch, upload, accordion.</p><span class=ref-tag>Forms</span><span class=ref-tag>Validation</span><span class=ref-tag>Date picker</span><span class=ref-tag>Stepper</span><span class=ref-tag>Accordion</span><span class=ref-tag>Upload</span></a><a href="leave-request.html"><div class="ref-mod">Core HR</div><h3>Leave Request</h3><p>Balance cards, apply form with linked date pickers, leave records list, approval status dialog.</p><span class=ref-tag>Date picker</span><span class=ref-tag>Form</span><span class=ref-tag>Cards</span><span class=ref-tag>Dialogs</span></a><a href="employee-profile.html"><div class="ref-mod">Core HR</div><h3>Employee Profile</h3><p>Profile card, vertical section nav, info cards, education tables, documents, edit dialog.</p><span class=ref-tag>Cards</span><span class=ref-tag>Side nav</span><span class=ref-tag>Tables</span><span class=ref-tag>Form dialog</span></a></div>
+</div>
+</div>
+<script src="assets/js/mock-data.js"></script>
+<script src="assets/js/ess.js"></script>
+<script>
+ESS.shell({module:null,page:'home'});
+document.getElementById('ess-breadcrumb').innerHTML=ESS.breadcrumb([{label:'UI Reference'}]);
+(function(){
+
+})();
+</script>
+</body>
+</html>

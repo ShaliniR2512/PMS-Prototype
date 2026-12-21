@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Theme Master – Novanta (UI reference)</title>
+<link rel="icon" href="assets/app/img/favicon.png">
+<!-- same order as dist/index.html of the app: vendor, prime-vendor, bootstrap-vendor, app css -->
+<!-- PrimeReact injects its core component CSS at runtime (inside @layer primereact); static copy of it: -->
+<link rel="stylesheet" href="assets/app/primereact-core.css">
+<link rel="stylesheet" href="assets/app/vendor.css">
+<link rel="stylesheet" href="assets/app/prime-vendor.css">
+<link rel="stylesheet" href="assets/app/bootstrap-vendor.css">
+<link rel="stylesheet" href="assets/app/index.css">
+<link rel="stylesheet" href="assets/app/app-delta.css">
+<link rel="stylesheet" href="assets/css/ref.css">
+</head>
+<body>
+<div id="page">
+<div class="container-fluid px-0"><div id="hdr"></div><div class="costcenter-grid mb-4"><div id="grid"></div></div></div>
+</div>
+<script src="assets/js/icons.js"></script>
+<script src="assets/js/menus.js"></script>
+<script src="assets/js/pages.js"></script>
+<script src="assets/js/mock-data.js"></script>
+<script src="assets/js/ui.js"></script>
+<script>
+window.__refInit = function () {
+  var U = UI, M = MOCK;
+  U.shell({ module: 'analytics', link: '/analytics/theme-master' });
+  U.$('#hdr').outerHTML = U.titleRow('Theme Master', ['Analytics', 'Configuration', 'Theme Master']);
+  var rows = M.themes.map(function (t, i) { return { id: t.id, module: ['Core HR','TA','PMS','Employee Experience','Analytics'][i % 5], themeCode: t.themeCode, themeName: t.themeName, type: i % 3 === 0 ? 'Common' : 'Custom', widgetCount: t.widgetCount }; });
+  function acts(r) { var d = r.type === 'Common' ? ' style="opacity:.4;cursor:not-allowed"' : ''; return '<div class="actions-column d-flex justify-content-center align-items-center gap-2"><img src="assets/app/img/mapping.svg" alt="Map" class="pointer" data-act="map"' + d + '><img src="assets/app/img/edit.svg" alt="Edit" class="pointer" data-act="edit"' + d + '><img src="assets/app/img/delete.svg" alt="Delete" class="pointer" data-act="delete"' + d + '></div>'; }
+  var t = U.table(U.$('#grid'), { striped: true, cls: 'border-0', header: '<div class="d-flex justify-content-between align-items-center"><h6 class="mb-0"></h6><button type="button" class="btn btn-primary" id="btnNew">+ Add Theme</button></div>', rows: rows,
+    columns: [{ field: 'module', header: 'Module' }, { field: 'themeCode', header: 'Theme Code' }, { field: 'themeName', header: 'Theme Name' }, { field: 'type', header: 'Theme Type' }, { field: 'widgetCount', header: 'Widget Count' }, { header: 'Actions', filter: false, sortable: false, body: acts }],
+    onAction: function (a, row) {
+      if (row.type === 'Common' && a !== 'x') { U.toast('info', 'Common themes cannot be changed.'); return; }
+      if (a === 'delete') U.confirm({ header: 'Confirm Deletion', message: 'Are you sure you want to delete "<span class="delete-message-name-code">' + row.themeCode + ' | ' + row.themeName + '</span>"?', accept: function () { rows.splice(rows.indexOf(row), 1); t.setRows(rows); U.toast('success', 'Theme deleted'); } });
+      else if (a === 'map') U.toast('info', 'Theme widget mapping is not part of this UI reference.');
+      else openForm(row);
+    } });
+  var m = U.modal({ id: 'themeModal', backdrop: 'static', title: 'Add Theme', body: '<form id="themeForm" novalidate><div class="mb-3 row"><div class="col">' + U.f.input('Theme Code', 'themeCode', { required: true, placeholder: 'Enter Theme Code' }) + '</div></div><div class="mb-3 row"><div class="col">' + U.f.input('Theme Name', 'themeName', { required: true, placeholder: 'Enter Theme Name' }) + '</div></div><div class="mb-3 row"><div class="col">' + U.f.select('Module', 'moduleId', ['Core HR','TA','PMS','Employee Experience','Analytics'], { required: true, placeholder: 'Select Module' }) + '</div></div><div class="row"><div class="col d-flex justify-content-end gap-2"><button type="button" class="btn btn-outline-secondary" id="thClear">Clear</button><button type="submit" class="btn btn-primary" id="thSubmit">Submit</button></div></div></form>' });
+  function openForm(row) { m.title(row ? 'Edit Theme' : 'Add Theme'); m.open(); U.init(m.el || document); U.$('#themeForm').reset(); if (row) { U.$('#themeCode').value = row.themeCode; U.$('#themeName').value = row.themeName; } U.$('#thSubmit').textContent = row ? 'Update' : 'Submit'; U.$('#thClear').style.display = row ? 'none' : ''; }
+  U.$('#btnNew').onclick = function () { openForm(); };
+  U.$('#thClear').onclick = function () { U.$('#themeForm').reset(); };
+  U.$('#themeForm').addEventListener('submit', function (e) { e.preventDefault(); if (!U.validate(this)) return; m.close(); U.toast('success', 'Theme saved'); });
+  U.init();
+};
+</script>
+</body>
+</html>

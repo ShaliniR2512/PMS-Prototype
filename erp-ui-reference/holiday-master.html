@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Holiday Calendar Master – Novanta (UI reference)</title>
+<link rel="icon" href="assets/app/img/favicon.png">
+<!-- same order as dist/index.html of the app: vendor, prime-vendor, bootstrap-vendor, app css -->
+<!-- PrimeReact injects its core component CSS at runtime (inside @layer primereact); static copy of it: -->
+<link rel="stylesheet" href="assets/app/primereact-core.css">
+<link rel="stylesheet" href="assets/app/vendor.css">
+<link rel="stylesheet" href="assets/app/prime-vendor.css">
+<link rel="stylesheet" href="assets/app/bootstrap-vendor.css">
+<link rel="stylesheet" href="assets/app/index.css">
+<link rel="stylesheet" href="assets/app/app-delta.css">
+<link rel="stylesheet" href="assets/css/ref.css">
+</head>
+<body>
+<div id="page">
+<div class="holiday-master container-fluid px-0">
+  <div id="hdr"></div>
+  <div class="columns-container mb-4">
+    <div class="column col-12 col-lg-4">
+      <div class="column-header"><h5>List</h5><button class="btn button-primary" id="btnAdd"><i class="bi bi-plus"></i> Add</button></div>
+      <div class="column-contnet"><div class="card-list" id="cards"></div></div>
+    </div>
+    <div class="column holiday-form-column col-12 col-lg-8 mt-4 mt-lg-0" id="formCol"></div>
+  </div>
+</div>
+</div>
+<script src="assets/js/icons.js"></script>
+<script src="assets/js/menus.js"></script>
+<script src="assets/js/pages.js"></script>
+<script src="assets/js/mock-data.js"></script>
+<script src="assets/js/ui.js"></script>
+<script>
+window.__refInit = function () {
+  var U = UI, M = MOCK;
+  U.shell({ module: 'core-hr', link: '/holiday-master' });
+  U.$('#hdr').outerHTML = U.titleRow('Holiday Calendar Master', ['Master Management', 'Holiday Calendar Master']);
+  var cals = [{ id: 1, title: 'General Holidays 2026', subtitle: 'HC001', rows: 10 }, { id: 2, title: 'Plant Holidays 2026', subtitle: 'HC002', rows: 7 }, { id: 3, title: 'Regional Holidays 2026', subtitle: 'HC003', rows: 4 }];
+  var types = ['National Holiday', 'Festival Holiday', 'Optional Holiday'];
+  function dayName(iso) { return new Date(iso + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'long' }); }
+  var data = {}; cals.forEach(function (c) { data[c.id] = M.holidays.slice(0, c.rows).map(function (d, i) { return { date: d, type: types[i % 3], name: M.holidayNames[d] }; }); });
+  var sel = null;
+  function drawCards() {
+    U.$('#cards').innerHTML = cals.map(function (c) { return '<div class="card ' + (sel === c.id ? 'selected' : '') + '" data-id="' + c.id + '"><i class="bi bi-box"></i><div class="card-section card-section-middle"><div class="card-title">' + c.title + '</div><div class="card-subtitle">' + c.subtitle + '</div></div><div class="card-section card-section-right"><button type="button" class="card-menu custom-dropdown-toggle verticalDots_calendar btn btn-link" data-del="' + c.id + '"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 128 512" height="1em" width="1em" style="color:var(--primary-color)"><path d="M64 360a56 56 0 1 0 0 112 56 56 0 1 0 0-112zm0-160a56 56 0 1 0 0 112 56 56 0 1 0 0-112zM120 96A56 56 0 1 0 8 96a56 56 0 1 0 112 0z"/></svg></button></div></div>'; }).join('');
+  }
+  function drawForm() {
+    var c = cals.filter(function (x) { return x.id === sel; })[0]; if (!c) { U.$('#formCol').innerHTML = ''; return; }
+    U.$('#formCol').innerHTML = '<div class="holiday-form"><form class="p-4" novalidate><div class="row"><h5>Configuration</h5><div class="col-md-6">' + U.f.input('Holiday Calendar Code', 'holidayCode', { required: true, value: c.subtitle, disabled: true }) + '</div><div class="col-md-6">' + U.f.input('Holiday Calendar Name', 'holidayName', { required: true, value: c.title }) + '</div></div><div class="table-container" style="background-color:white;width:100%;overflow-x:auto"><table class="table table-hover holiday-grid"><thead><tr><th>Date</th><th>Day</th><th>Day Type</th><th>Particulars</th><th>Actions</th></tr></thead><tbody id="hrows"></tbody></table></div><div class="form-buttons mt-4"><button type="button" class="btn btn-outline-secondary" id="hCancel">Cancel</button><button type="submit" class="btn btn-primary submit-button">Update</button></div></form></div>';
+    drawRows(); U.init(U.$('#formCol'));
+    U.$('#formCol form').addEventListener('submit', function (e) { e.preventDefault(); U.toast('success', 'Holiday calendar saved successfully'); });
+    U.$('#hCancel').onclick = function () { sel = null; drawCards(); drawForm(); };
+  }
+  var editing = -1;
+  function drawRows() {
+    var rows = data[sel];
+    U.$('#hrows').innerHTML = rows.map(function (r, i) {
+      if (i === editing) return '<tr><td><input data-date id="eDate" value="' + U.fmtDate(new Date(r.date + 'T00:00:00')) + '"></td><td>' + dayName(r.date) + '</td><td><select data-ref id="eType" data-placeholder="Select Type">' + types.map(function (t) { return '<option' + (t === r.type ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select></td><td><input class="form-control" id="eName" value="' + r.name + '"></td><td class="actions-column"><div class="d-flex justify-content-center align-items-center gap-2"><i class="pi pi-check pointer" data-save="' + i + '" style="color:#34A853"></i><i class="pi pi-times pointer" data-cancel style="color:#dc3545"></i></div></td></tr>';
+      return '<tr><td>' + new Date(r.date + 'T00:00:00').toLocaleDateString('en-IN') + '</td><td>' + dayName(r.date) + '</td><td>' + r.type + '</td><td>' + r.name + '</td><td class="actions-column"><div class="d-flex justify-content-center align-items-center gap-2"><img src="assets/app/img/edit.svg" alt="Edit" class="pointer" data-edit="' + i + '"><img src="assets/app/img/delete.svg" alt="Delete" class="pointer" data-rm="' + i + '"></div></td></tr>';
+    }).join('');
+    U.init(U.$('#hrows'));
+  }
+  document.addEventListener('click', function (e) {
+    var c = e.target.closest('.card-list .card'); var d = e.target.closest('[data-del]');
+    if (d) { var id = +d.getAttribute('data-del'); U.confirm({ header: 'Confirm Deletion', message: 'Are you sure you want to delete "<span class="delete-message-name-code">' + cals.filter(function (x) { return x.id === id; })[0].title + '</span>"?', accept: function () { cals = cals.filter(function (x) { return x.id !== id; }); sel = null; drawCards(); drawForm(); U.toast('success', 'Holiday calendar deleted'); } }); return; }
+    if (c) { sel = +c.getAttribute('data-id'); editing = -1; drawCards(); drawForm(); return; }
+    var ed = e.target.closest('[data-edit]'); if (ed) { editing = +ed.getAttribute('data-edit'); drawRows(); return; }
+    var sv = e.target.closest('[data-save]'); if (sv) { var r = data[sel][+sv.getAttribute('data-save')], p = U.parseDate(U.$('#eDate').value); if (p) r.date = U.iso(p); r.type = U.$('#eType').value || r.type; r.name = U.$('#eName').value; editing = -1; drawRows(); return; }
+    if (e.target.closest('[data-cancel]')) { editing = -1; drawRows(); return; }
+    var rm = e.target.closest('[data-rm]'); if (rm) { data[sel].splice(+rm.getAttribute('data-rm'), 1); drawRows(); }
+  });
+  U.$('#btnAdd').onclick = function () { var id = Date.now() % 100000; cals.push({ id: id, title: 'New Holiday Calendar', subtitle: 'HC00' + (cals.length + 1), rows: 0 }); data[id] = []; sel = id; drawCards(); drawForm(); };
+  drawCards();
+  U.init();
+};
+</script>
+</body>
+</html>

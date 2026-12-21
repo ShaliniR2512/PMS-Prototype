@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Interview Round – Novanta (UI reference)</title>
+<link rel="icon" href="assets/app/img/favicon.png">
+<!-- same order as dist/index.html of the app: vendor, prime-vendor, bootstrap-vendor, app css -->
+<!-- PrimeReact injects its core component CSS at runtime (inside @layer primereact); static copy of it: -->
+<link rel="stylesheet" href="assets/app/primereact-core.css">
+<link rel="stylesheet" href="assets/app/vendor.css">
+<link rel="stylesheet" href="assets/app/prime-vendor.css">
+<link rel="stylesheet" href="assets/app/bootstrap-vendor.css">
+<link rel="stylesheet" href="assets/app/index.css">
+<link rel="stylesheet" href="assets/app/app-delta.css">
+<link rel="stylesheet" href="assets/css/ref.css">
+</head>
+<body>
+<div id="page">
+<div class="container-fluid">
+  <div id="hdr"></div>
+  <div id="grid"></div>
+</div>
+</div>
+<script src="assets/js/icons.js"></script>
+<script src="assets/js/menus.js"></script>
+<script src="assets/js/pages.js"></script>
+<script src="assets/js/mock-data.js"></script>
+<script src="assets/js/ui.js"></script>
+<script>
+window.__refInit = function () {
+  var U = UI, M = MOCK;
+  U.shell({ module: 'ta', link: '/ta/interview-round' });
+  U.$('#hdr').innerHTML = U.breadcrumbHeader('Interview Round', [{ label: 'TA' }, { label: 'Configuration' }, { label: 'Interview Round' }]);
+  var cfgs = [['Campus Hiring', 3], ['Technical Hiring', 4], ['Leadership Hiring', 3], ['Support Roles', 2], ['Lateral Hiring', 3], ['Intern Hiring', 2]].map(function (c, i) { return { id: i + 1, configurationName: c[0], noOfRounds: c[1], isActive: i !== 4 }; });
+  var t = U.table(U.$('#grid'), {
+    cls: '', header: '<div class="d-flex justify-content-between align-items-center"><h5 class="m-0 page-subtitle">List</h5><div class="d-flex gap-2"><button type="button" class="btn btn-primary" data-toast="Interview Type"><i class="pi pi-book me-2"></i>Interview Type</button><button type="button" class="btn btn-primary d-flex align-items-center gap-2" id="btnNew"><i class="pi pi-plus"></i><span>New</span></button></div></div>',
+    rows: cfgs,
+    columns: [
+      { field: 'configurationName', header: 'Configuration Name', width: '40%' }, { field: 'noOfRounds', header: 'No. Of Rounds', width: '30%' },
+      { field: 'isActive', header: 'Status', width: '10%', body: function (r) { return U.statusBadge(r.isActive ? 'active' : 'inactive', { clickable: true, attrs: 'data-act="status"' }); } },
+      { header: 'Action', filter: false, sortable: false, width: '120px', body: function () { return U.iconActions(); } }
+    ],
+    onAction: function (a, row) {
+      if (a === 'delete') U.confirm({ header: 'Confirm Deletion', message: 'Are you sure you want to delete <b>' + row.configurationName + '</b>?', accept: function () { cfgs.splice(cfgs.indexOf(row), 1); t.setRows(cfgs); U.toast('success', 'Configuration deleted successfully'); } });
+      else if (a === 'status') U.confirm({ header: 'Confirm Status Change', acceptClass: 'p-button-info rounded-3', message: 'Are you sure you want to ' + (row.isActive ? 'deactivate' : 'activate') + ' <b>' + row.configurationName + '</b>?', accept: function () { row.isActive = !row.isActive; t.redraw(); U.toast('success', 'Status updated successfully'); } });
+      else openModal(a, row);
+    }
+  });
+  var rounds = [];
+  var m = U.modal({ id: 'irModal', size: 'xl', backdrop: 'static', title: 'New Configuration', body: '<form id="irForm" novalidate><div class="row"><div class="col-md-4">' + U.f.input('Configuration Name', 'configurationName', { required: true, placeholder: 'Enter Configuration Name' }) + '</div><div class="col-md-4" id="rn">' + U.f.input('Round Name', 'roundName', { required: true, placeholder: 'Enter Round Name' }) + '</div><div class="col-md-4" id="rt">' + U.f.select('Round Type', 'roundTypeId', ['Interview', 'Assessment'], { required: true, placeholder: 'Select Round Type' }) + '</div><div class="col-md-4 mt-3">' + U.f.select('Interview Type', 'interviewTypeId', ['Telephonic', 'Video', 'Face to Face'], { placeholder: 'Select Interview Type' }) + '</div><div class="col-md-4 mt-3">' + U.f.select('Evaluation Form', 'evalForm', ['Standard Evaluation', 'Technical Evaluation', 'HR Evaluation'], { placeholder: 'Select Evaluation Form' }) + '</div><div class="col-md-4 mt-3 d-flex align-items-end gap-2"><button type="button" class="btn btn-outline-secondary" id="irClear">Clear</button><button type="button" class="btn btn-primary d-flex align-items-center gap-2" id="irAdd"><i class="pi pi-plus"></i>Add Round</button></div></div><div id="irTable" class="mt-3"></div><div class="d-flex justify-content-end gap-3 mt-4"><button type="button" class="btn btn-secondary" data-close>Cancel</button><button type="submit" class="btn btn-primary" id="irSubmit">Submit</button></div></form>' });
+  function drawRounds() {
+    U.$('#irTable').innerHTML = '<div class="p-datatable p-component p-datatable-responsive-scroll"><div class="p-datatable-wrapper"><table class="p-datatable-table"><thead class="p-datatable-thead"><tr><th>Round Order</th><th>Round Name</th><th>Round Type</th><th>Interview Type / Assessment</th><th>Evaluation Form</th><th>Action</th></tr></thead><tbody class="p-datatable-tbody">' + (rounds.length ? rounds.map(function (r, i) { return '<tr><td>' + (i + 1) + '</td><td>' + r.n + '</td><td>' + r.t + '</td><td>' + r.i + '</td><td>' + r.e + '</td><td><div class="actions-column d-flex justify-content-center gap-2"><button type="button" class="p-button p-component table-action-icon-danger" data-rm="' + i + '"><i class="pi pi-trash"></i></button></div></td></tr>'; }).join('') : '<tr class="p-datatable-emptymessage"><td colspan="6">No results found.</td></tr>') + '</tbody></table></div></div>';
+  }
+  function openModal(a, row) { rounds = a === 'add' ? [] : [{ n: 'Screening Call', t: 'Interview', i: 'Telephonic', e: 'Standard Evaluation' }, { n: 'Technical Round', t: 'Interview', i: 'Video', e: 'Technical Evaluation' }]; m.title((a === 'add' ? 'New' : a === 'edit' ? 'Edit' : 'View') + ' Configuration'); U.$('#configurationName').value = row ? row.configurationName : ''; drawRounds(); m.open(); }
+  U.$('#btnNew').onclick = function () { openModal('add'); };
+  U.$('#irAdd').onclick = function () { var n = U.$('#roundName').value.trim(), ty = U.$('#roundTypeId').value; if (!n || !ty) { U.validate(U.$('#irForm')); return; } rounds.push({ n: n, t: ty, i: U.$('#interviewTypeId').value || '-', e: U.$('#evalForm').value || '-' }); U.$('#roundName').value = ''; drawRounds(); };
+  U.$('#irClear').onclick = function () { U.$('#roundName').value = ''; };
+  U.$('#irTable').addEventListener('click', function (e) { var b = e.target.closest('[data-rm]'); if (b) { rounds.splice(+b.getAttribute('data-rm'), 1); drawRounds(); } });
+  U.$('#irForm').addEventListener('submit', function (e) { e.preventDefault(); if (!U.$('#configurationName').value.trim()) { U.toast('error', 'Configuration name is required'); return; } m.close(); U.toast('success', 'Interview round configuration saved'); });
+  document.addEventListener('click', function (e) { var b = e.target.closest('[data-toast]'); if (b) U.toast('info', b.getAttribute('data-toast') + ' is not part of this UI reference.'); });
+  U.init();
+};
+</script>
+</body>
+</html>

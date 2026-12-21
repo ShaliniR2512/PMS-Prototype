@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Performance Period – Novanta (UI reference)</title>
+<link rel="icon" href="assets/app/img/favicon.png">
+<!-- same order as dist/index.html of the app: vendor, prime-vendor, bootstrap-vendor, app css -->
+<!-- PrimeReact injects its core component CSS at runtime (inside @layer primereact); static copy of it: -->
+<link rel="stylesheet" href="assets/app/primereact-core.css">
+<link rel="stylesheet" href="assets/app/vendor.css">
+<link rel="stylesheet" href="assets/app/prime-vendor.css">
+<link rel="stylesheet" href="assets/app/bootstrap-vendor.css">
+<link rel="stylesheet" href="assets/app/index.css">
+<link rel="stylesheet" href="assets/app/app-delta.css">
+<link rel="stylesheet" href="assets/css/ref.css">
+</head>
+<body>
+<div id="page">
+<div class="calendar-master container-fluid px-0">
+  <div id="hdr"></div>
+  <div class="costcenter-grid mb-4"><div id="grid"></div></div>
+</div>
+</div>
+<script src="assets/js/icons.js"></script>
+<script src="assets/js/menus.js"></script>
+<script src="assets/js/pages.js"></script>
+<script src="assets/js/mock-data.js"></script>
+<script src="assets/js/ui.js"></script>
+<script>
+window.__refInit = function () {
+  var U = UI, M = MOCK;
+  U.shell({ module: 'pms', link: '/config/performance-period-config-list' });
+  U.$('#hdr').outerHTML = U.titleRow('Performance Period', ['Configuration', 'Performance Period']);
+  var rows = M.periods.slice(); var kind = { Active: 'approved', Planned: 'pending', Completed: 'completed' };
+  var t = U.table(U.$('#grid'), {
+    header: U.listHeader('<button type="button" class="btn button-primary" id="btnNew"><i class="bi bi-plus"></i> New Performance Period</button>'),
+    rows: rows,
+    columns: [
+      { field: 'periodCode', header: 'Code' }, { field: 'periodName', header: 'Name' }, { field: 'fromDate', header: 'From Month' }, { field: 'toDate', header: 'To Month' },
+      { field: 'statusName', header: 'Status', filter: false, body: function (r) { return U.badge(r.statusName, kind[r.statusName]); } },
+      { header: 'Actions', filter: false, sortable: false, body: function () { return U.actions({ settings: true }); } }
+    ],
+    onAction: function (a, row) {
+      if (a === 'delete') U.confirm({ header: 'Confirm Deletion', message: 'Are you sure you want to delete <b>"' + row.periodCode + '"</b>?', accept: function () { rows.splice(rows.indexOf(row), 1); t.setRows(rows); U.toast('success', 'Performance period deleted successfully'); } });
+      else if (a === 'settings') U.toast('info', 'Rating criteria configuration is not part of this UI reference.');
+      else open(row);
+    }
+  });
+  var edit = null;
+  var m = U.modal({ id: 'ppModal', backdrop: 'static', title: 'New Performance Period', body: '<form id="ppForm" novalidate><div class="mb-2 row" id="codeRow" style="display:none"><div class="col-md-6">' + U.f.input('Period Code', 'periodCode', { required: true, disabled: true }) + '</div><div class="col-md-6">' + U.f.input('Period Name', 'periodName', { required: true, placeholder: 'Enter Name' }) + '</div></div><div class="mb-2 row" id="nameRow"><div class="col-md-12">' + U.f.input('Period Name', 'periodName2', { required: true, placeholder: 'Enter Name' }) + '</div></div><div class="mb-2 row"><div class="col-md-6">' + U.f.date('From Month', 'fromDate', { required: true, placeholder: 'Select From Month', view: 'month' }) + '</div><div class="col-md-6">' + U.f.date('To Month', 'toDate', { placeholder: 'Select To Month', view: 'month', disabled: true }) + '</div></div>' + U.f.buttons('Clear', 'Save') + '</form>' });
+  function open(row) {
+    edit = row || null; m.title(row ? 'Edit Performance Period' : 'New Performance Period');
+    U.$('#codeRow').style.display = row ? '' : 'none'; U.$('#nameRow').style.display = row ? 'none' : '';
+    if (row) { U.$('#periodCode').value = row.periodCode; U.$('#periodName').value = row.periodName; U.$('#fromDate').value = row.fromDate; U.$('#toDate').value = row.toDate; } else U.$('#ppForm').reset();
+    m.open();
+  }
+  U.$('#btnNew').onclick = function () { open(); };
+  U.$('#fromDate').addEventListener('change', function () { var p = this.value.split(' '), mi = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'].indexOf(p[0]), y = +p[1] + (mi === 0 ? 0 : 1); U.$('#toDate').value = ['Dec','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov'][mi] + ' ' + (mi === 0 ? y : y); });
+  U.$('#ppForm').addEventListener('submit', function (e) { e.preventDefault(); var nm = edit ? U.$('#periodName') : U.$('#periodName2'); nm.required = true; if (!U.validate(this)) return; m.close(); U.toast('success', 'Performance period saved successfully'); });
+  U.$('#ppForm [data-act=secondary]').onclick = function () { edit ? m.close() : U.$('#ppForm').reset(); };
+  U.init();
+};
+</script>
+</body>
+</html>

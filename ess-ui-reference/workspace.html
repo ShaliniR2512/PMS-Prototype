@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#008B8B">
+<title>Workspace | ESS UI Reference</title>
+<!-- Same stylesheet order as the app: compiled app CSS first, Bootstrap appended after it (see src/bootstrapEss.tsx) -->
+<link rel="stylesheet" href="assets/app/style.css">
+<link rel="stylesheet" href="assets/app/bootstrap.min.css">
+<link rel="stylesheet" href="assets/css/ref.css">
+</head>
+<body>
+<div id="ess-topbar"></div>
+<div class="app-content-shift">
+<div class="container-padding">
+<div class="ref-note"><i class="pi pi-info-circle"></i> UI reference &middot; <b>Workspace</b> &middot; static mock data</div>
+<div class="breadcrumb-header-container"><div class="breadcrumb-header-left" id="ess-breadcrumb"></div><div class="breadcrumb-header-right"><div class="dropdown-input-wrapper w-300px d-none"></div></div></div>
+
+<div>
+<div class="attendance-header animate-items-top wst-root">
+  <div class="ws-status-tabs" id="scope"><button type="button" class="ws-status-tab active" data-s="mine">My Assignment</button><button type="button" class="ws-status-tab" data-s="all">All Requisitions</button><button type="button" class="ws-status-tab" data-s="cand">All Candidates</button></div>
+  <div id="reqArea">
+    <div class="ws-status-tabs" id="stTabs"></div>
+    <div class="main-table-container wst-table-wrapper"><div id="tbl" style="padding:0 0 2rem 0"></div></div>
+  </div>
+  <div id="candArea" style="display:none">
+    <div class="main-table-container wst-table-wrapper"><div id="candTbl" style="padding:0 0 2rem 0"></div></div>
+  </div>
+</div>
+</div>
+<div class="p-dialog-mask p-component-overlay p-dialog-center" id="viewDlg" style="display:none"><div class="p-dialog p-component" style="width:70vw" role="dialog"><div class="p-dialog-header"><span class="p-dialog-title"><span id="vTitle">Requisition</span></span><div class="p-dialog-header-icons"><button type="button" class="p-dialog-header-icon p-dialog-header-close p-link" data-close aria-label="Close"><span class="p-dialog-header-close-icon pi pi-times"></span></button></div></div><div class="p-dialog-content p-3"><div class="row g-3" id="vBody"></div></div></div></div>
+<div class="p-dialog-mask p-component-overlay p-dialog-center" id="actionDlg" style="display:none"><div class="p-dialog p-component" style="width:50vw" role="dialog"><div class="p-dialog-header"><span class="p-dialog-title">Take Action</span><div class="p-dialog-header-icons"><button type="button" class="p-dialog-header-icon p-dialog-header-close p-link" data-close aria-label="Close"><span class="p-dialog-header-close-icon pi pi-times"></span></button></div></div><div class="p-dialog-content p-3"><form id="actionForm" novalidate><div class="dropdown-input-wrapper " data-field><p class="input-label-name">Action <span style="color:red">*</span></p><select data-ess    data-placeholder="Select action" required><option value=""></option><option>Post Job</option><option>Assign Recruiter</option><option>Put On Hold</option><option>Close Assignment</option></select></div><div class="textarea-input-wrapper" data-field><p class="input-label-name">Remarks <span style="color:red">*</span></p><textarea rows="4" class="p-inputtextarea p-inputtext p-component custom-input" placeholder="Enter remarks" required></textarea></div><div class="dialog-action-btn"><button type="button" class="p-button p-component p-button-outlined" data-close><span class="p-button-label p-c">Cancel</span></button><button type="submit" class="p-button p-component " ><span class="p-button-label p-c">Submit</span></button></div></form></div></div></div>
+
+</div>
+</div>
+<script src="assets/js/mock-data.js"></script>
+<script src="assets/js/ess.js"></script>
+<script>
+ESS.shell({module:'ta',page:'workspace'});
+document.getElementById('ess-breadcrumb').innerHTML=ESS.breadcrumb([{label:'TA'},{label:'Workspace'}]);
+(function(){
+
+var R=MOCK.requisitions, scope='mine', cur='all';
+var STATUS=[['all','All',null],['open','Open','Open'],['prog','In Progress','In Progress'],['hold','On Hold','On Hold'],['closed','Closed','Closed']];
+function rowsFor(){return scope==='mine'?R.filter(function(r,i){return i%3===0;}):R;}
+var cols=[
+ {field:'assignmentId',header:'Assignment ID'},
+ {field:'requisitionNo',header:'Requisition No',body:function(r){return '<span class="ws-link-cell" data-act="view">'+r.requisitionNo+'</span>';}},
+ {field:'role',header:'Role Code & Name',align:'left'},{field:'job',header:'Job Code & Name',align:'left'},
+ {field:'jobs',header:'No. of Jobs',body:function(r){return '<span class="ws-link-cell" data-act="view">'+r.jobs+'</span>';}},
+ {field:'department',header:'Department'},{field:'status',header:'Assignment Status',body:function(r){return ESS.badge(r.status);}},
+ {field:'aging',header:'Aging Days'},{field:'recruiterType',header:'Recruiter Type'},{field:'lead',header:'Lead Days'},{field:'tat',header:'TAT Days'},
+ {field:'posted',header:'Job Posted',body:function(r){return '<span class="custom-status '+(r.posted==='Yes'?'status-success':'status-danger')+'">'+r.posted+'</span>';}},
+ {field:'action',header:'Action',width:'100px',body:function(){return '<button class="ws-action-btn" title="Take Action" type="button" data-act="take"><i class="pi pi-hand-pointer wst-action-icon" style="font-size:1.1rem;color:#008B8B"></i></button>';}}];
+var flt={};
+var t=ESS.table(document.getElementById('tbl'),{rows:rowsFor(),columns:cols,pageSize:50,paginate:false,cls:'ws-table',columnChooser:true,searchPlaceholder:'Search assignments...',
+ onAction:function(a,row){ if(a==='view'){document.getElementById('vTitle').textContent=row.requisitionNo+' - '+row.role;
+   document.getElementById('vBody').innerHTML=[['Department',row.department],['Location',row.location],['Experience',row.experience],['Budget (LPA)',row.budget],['Raised By',row.raisedBy],['Raised On',row.raisedOn],['Recruiter',row.recruiter],['Target / Actual',row.target+' / '+row.actual],['Status',ESS.badge(row.status)]].map(function(x){return '<div class="col-md-4 col-6 ref-kv"><div class="k">'+x[0]+'</div><div class="v">'+x[1]+'</div></div>';}).join('');ESS.dialog('viewDlg').open();} else ESS.dialog('actionDlg').open();}});
+function counts(k){var s=STATUS.filter(function(x){return x[0]===k;})[0][2];return rowsFor().filter(function(r){return !s||r.status===s;}).length;}
+function drawTabs(){document.getElementById('stTabs').innerHTML=STATUS.map(function(s){return '<button type="button" class="ws-status-tab'+(cur===s[0]?' active':'')+'" data-k="'+s[0]+'">'+s[1]+'<span class="ws-status-count">('+String(counts(s[0])).padStart(2,'0')+')</span></button>';}).join('');}
+function apply(){var s=STATUS.filter(function(x){return x[0]===cur;})[0][2];t.setRows(rowsFor());t.setFilter(function(r){if(s&&r.status!==s)return false;if(flt.dept&&r.department!==flt.dept)return false;if(flt.type&&r.recruiterType!==flt.type)return false;if(flt.from&&r.raisedOn<flt.from)return false;if(flt.to&&r.raisedOn>flt.to)return false;return true;});drawTabs();}
+document.getElementById('stTabs').addEventListener('click',function(e){var b=e.target.closest('[data-k]');if(b){cur=b.getAttribute('data-k');apply();}});
+document.getElementById('scope').addEventListener('click',function(e){var b=e.target.closest('[data-s]');if(!b)return;scope=b.getAttribute('data-s');ESS.$$('#scope .ws-status-tab').forEach(function(x){x.classList.toggle('active',x===b);});
+ document.getElementById('reqArea').style.display=scope==='cand'?'none':'';document.getElementById('candArea').style.display=scope==='cand'?'':'none';cur='all';if(scope!=='cand')apply();});
+apply();
+ESS.table(document.getElementById('candTbl'),{rows:MOCK.candidates,pageSize:8,countLabel:'Candidates',searchPlaceholder:'Search candidates...',cls:'ws-table',columns:[
+ {field:'name',header:'Candidate',align:'left',body:function(r){return '<span class="ws-link-cell">'+r.name+'</span>';}},{field:'requisitionNo',header:'Requisition'},{field:'role',header:'Role',align:'left'},{field:'stage',header:'Stage',body:function(r){return ESS.badge(r.stage);}},{field:'source',header:'Source'},{field:'experience',header:'Experience'},{field:'ctc',header:'Expected CTC'},{field:'appliedOn',header:'Applied On'},{field:'status',header:'Status',body:function(r){return ESS.badge(r.status);}}]});
+document.getElementById('actionForm').addEventListener('submit',function(e){e.preventDefault();if(ESS.validate(this)){ESS.dialog('actionDlg').close();ESS.toast('success','Action submitted','The assignment was updated (mock).');}});
+
+})();
+</script>
+</body>
+</html>

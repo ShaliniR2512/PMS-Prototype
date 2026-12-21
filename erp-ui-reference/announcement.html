@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Announcement Creation – Novanta (UI reference)</title>
+<link rel="icon" href="assets/app/img/favicon.png">
+<!-- same order as dist/index.html of the app: vendor, prime-vendor, bootstrap-vendor, app css -->
+<!-- PrimeReact injects its core component CSS at runtime (inside @layer primereact); static copy of it: -->
+<link rel="stylesheet" href="assets/app/primereact-core.css">
+<link rel="stylesheet" href="assets/app/vendor.css">
+<link rel="stylesheet" href="assets/app/prime-vendor.css">
+<link rel="stylesheet" href="assets/app/bootstrap-vendor.css">
+<link rel="stylesheet" href="assets/app/index.css">
+<link rel="stylesheet" href="assets/app/app-delta.css">
+<link rel="stylesheet" href="assets/css/ref.css">
+</head>
+<body>
+<div id="page">
+<div class="grade-master container-fluid px-0">
+  <div id="viewList">
+    <div id="hdr"></div>
+    <div class="goal-list-tab" id="tabsHost"></div>
+  </div>
+  <div id="viewForm" style="display:none">
+    <div id="hdr2"></div>
+    <div class="department-form">
+      <form id="annForm" novalidate>
+        <div class="row">
+          <div class="col-md-4" id="f-title"></div>
+          <div class="col-md-8" id="f-subject"></div>
+        </div>
+        <div class="row">
+          <div class="col-md-4"><div class="mb-3"><label class="form-label">Choose How to Create a Document</label>
+            <div role="radiogroup" class="radio-switch-group" id="howSwitch">
+              <div role="radio" aria-checked="true" tabindex="0" class="radio-switch-label" data-v="new"><span class="radio-switch-icon-left">✔</span><span class="radio-switch-label-text">Create New</span><span class="radio-switch-icon-right"></span></div>
+              <div role="radio" aria-checked="false" tabindex="0" class="radio-switch-label" data-v="tpl"><span class="radio-switch-icon-left">✖</span><span class="radio-switch-label-text">Use Template</span><span class="radio-switch-icon-right"></span></div>
+            </div></div></div>
+          <div class="col-md-4" id="f-cat"></div>
+        </div>
+        <div class="row mb-3">
+          <div class="col-md-3" id="f-pub"></div>
+          <div class="col-md-3" id="f-exp"></div>
+          <div class="col-md-2 align-items-end"><label class="form-label">Announcement Visibility <span style="color:red">*</span></label><br>
+            <div class="form-buttons" style="justify-content:unset;margin-top:unset"><button type="button" class="btn btn-outline-primary" title="filter" id="btnVis"><i class="pi pi-filter"></i></button></div></div>
+        </div>
+        <div class="row md-3"><div class="col-md-3 mt-3" id="f-ack"></div></div>
+        <div class="form-buttons mt-4">
+          <button type="button" class="btn btn-primary submit-button custom-button d-flex" id="btnPrev"><i class="pi pi-eye me-2"></i>Preview</button>
+          <button type="button" class="btn btn-outline-secondary" id="btnBack">Cancel</button>
+          <button type="submit" class="btn btn-primary submit-button" title="Submit">Submit</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+</div>
+<script src="assets/js/icons.js"></script>
+<script src="assets/js/menus.js"></script>
+<script src="assets/js/pages.js"></script>
+<script src="assets/js/mock-data.js"></script>
+<script src="assets/js/ui.js"></script>
+<script>
+window.__refInit = function () {
+  var U = UI, M = MOCK;
+  U.shell({ module: 'ee', link: '/ee/config/announcement' });
+  var f = U.f;
+  U.$('#hdr').innerHTML = U.breadcrumbHeader('Announcement Creation', [{ label: 'Employee Experience' }, { label: 'Announcement Creation' }]);
+  U.$('#hdr2').innerHTML = U.breadcrumbHeader('Announcement Creation', [{ label: 'Employee Experience' }, { label: 'Announcement Creation' }, { label: 'New' }]);
+  var data = M.announcements.map(function (a, i) { return { id: a.id, title: a.title, eventName: ['Birthday','Work Anniversary','Joining'][i % 3], publishDate: a.validFrom, expiryDate: a.validTo }; });
+  function cols(ev) {
+    var c = [{ field: 'title', header: 'Title' }];
+    if (ev) c.push({ field: 'eventName', header: 'Event Name' });
+    c.push({ field: 'publishDate', header: 'Publish Date' }, { field: 'expiryDate', header: 'Expiry Date' }, { header: 'Actions', filter: false, sortable: false, body: function () { return '<div class="actions-column d-flex justify-content-center align-items-center gap-2"><button type="button" class="p-button p-component table-action-icon-view pointer" data-act="view" title="View"><i class="pi pi-eye"></i></button>' + (ev ? '' : '<button type="button" class="p-button p-component table-action-btn" data-act="edit" title="Edit"><i class="pi pi-pen-to-square"></i></button><button type="button" class="p-button p-component table-action-icon-danger" data-act="delete" title="Delete"><i class="pi pi-trash"></i></button>') + '</div>'; } });
+    return c;
+  }
+  U.$('#tabsHost').innerHTML = U.tabview('', [{ key: 'gen', title: 'General', html: '<div id="gGen"></div>' }, { key: 'evt', title: 'Event Based', html: '<div id="gEvt"></div>' }]);
+  function showForm(on, title) { U.$('#viewList').style.display = on ? 'none' : ''; U.$('#viewForm').style.display = on ? '' : 'none'; if (on) U.$('#annForm').reset(); }
+  function onAct(a, row) {
+    if (a === 'delete') U.confirm({ header: 'Confirm Deletion', message: 'Are you sure you want to delete <span class="delete-message-name-code">"' + row.title + '"</span>?', accept: function () { data.splice(data.indexOf(row), 1); tg.setRows(data); U.toast('success', 'Announcement deleted'); } });
+    else { showForm(true); U.$('#title').value = row.title; U.$('#subject').value = 'Subject for ' + row.title; if (a === 'view') U.$$('#annForm input,#annForm select').forEach(function (x) { x.disabled = true; }); }
+  }
+  var tg = U.table(U.$('#gGen'), { cls: 'no-hover-effect table-none-style', header: '<div class="d-flex justify-content-between align-items-center"><h5 style="margin:auto 0px">List</h5><button type="button" class="p-button p-component button-primary" id="btnNew" title="Add"><i class="bi bi-plus"></i> New</button></div>', rows: data, columns: cols(false), onAction: onAct });
+  U.table(U.$('#gEvt'), { cls: 'no-hover-effect table-none-style', header: '<div class="d-flex justify-content-between align-items-center"><h5 style="margin:auto 0px">List</h5></div>', rows: data.slice(0, 4), columns: cols(true), onAction: onAct });
+  U.$('#f-title').innerHTML = f.input('Title', 'title', { required: true, placeholder: 'Enter title' });
+  U.$('#f-subject').innerHTML = f.input('Subject', 'subject', { required: true, placeholder: 'Enter subject' });
+  U.$('#f-cat').innerHTML = f.select('Template Category', 'templateCategory', ['General', 'Policy', 'Event', 'Holiday'], { placeholder: 'Select Template Category' });
+  U.$('#f-pub').innerHTML = f.date('Publish Date', 'publishDate', { required: true });
+  U.$('#f-exp').innerHTML = f.date('Expiry Date', 'expiryDate', { required: true });
+  U.$('#f-ack').innerHTML = f.check('Required Acknowledgement', 'requiredAcknowledgement', false);
+  U.$('#howSwitch').addEventListener('click', function (e) { var o = e.target.closest('.radio-switch-label'); if (!o) return; U.$$('.radio-switch-label', this).forEach(function (x) { x.setAttribute('aria-checked', x === o ? 'true' : 'false'); }); });
+  document.addEventListener('click', function (e) { if (e.target.closest('#btnNew')) showForm(true); if (e.target.closest('#btnBack')) showForm(false); });
+  U.$('#btnPrev').onclick = function () { U.toast('info', 'Preview is not part of this UI reference.'); };
+  U.$('#btnVis').onclick = function () { U.toast('info', 'Visibility filter popup is not part of this UI reference.'); };
+  U.$('#annForm').addEventListener('submit', function (e) { e.preventDefault(); if (!U.validate(this)) return; showForm(false); U.toast('success', 'Announcement saved'); });
+  U.init();
+};
+</script>
+</body>
+</html>

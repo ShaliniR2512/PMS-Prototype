@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Task Management – Novanta (UI reference)</title>
+<link rel="icon" href="assets/app/img/favicon.png">
+<!-- same order as dist/index.html of the app: vendor, prime-vendor, bootstrap-vendor, app css -->
+<!-- PrimeReact injects its core component CSS at runtime (inside @layer primereact); static copy of it: -->
+<link rel="stylesheet" href="assets/app/primereact-core.css">
+<link rel="stylesheet" href="assets/app/vendor.css">
+<link rel="stylesheet" href="assets/app/prime-vendor.css">
+<link rel="stylesheet" href="assets/app/bootstrap-vendor.css">
+<link rel="stylesheet" href="assets/app/index.css">
+<link rel="stylesheet" href="assets/app/app-delta.css">
+<link rel="stylesheet" href="assets/css/ref.css">
+</head>
+<body>
+<div id="page">
+<div class="container-fluid">
+  <div id="hdr"></div>
+  <div><div class="task-mgmt-card ta-main-section">
+    <div class="task-mgmt-banner">
+      <div class="d-flex align-items-center gap-3"><div class="task-mgmt-banner__icon"><i class="pi pi-sitemap"></i></div><div><div class="task-mgmt-banner__title">Onboarding stages</div><div class="task-mgmt-banner__subtitle">This is the master template applied to every new candidate — fully customizable</div></div></div>
+      <button type="button" class="task-mgmt-new-btn" id="btnNew"><i class="pi pi-plus"></i><span>New Task</span></button>
+    </div>
+    <div class="task-mgmt-timeline" id="tl"></div>
+  </div></div>
+</div>
+</div>
+<script src="assets/js/icons.js"></script>
+<script src="assets/js/menus.js"></script>
+<script src="assets/js/pages.js"></script>
+<script src="assets/js/mock-data.js"></script>
+<script src="assets/js/ui.js"></script>
+<script>
+window.__refInit = function () {
+  var U = UI, M = MOCK;
+  U.shell({ module: 'ta', link: '/ta/task-management' });
+  U.$('#hdr').innerHTML = U.breadcrumbHeader('Task Management', [{ label: 'TA' }, { label: 'Onboarding' }, { label: 'Task Management' }]);
+  var icons = ['pi-id-card', 'pi-desktop', 'pi-envelope', 'pi-users', 'pi-wallet', 'pi-user-plus', 'pi-file-check', 'pi-building'];
+  var tasks = M.tasks.map(function (t, i) { return { id: i + 1, label: t.label, icon: icons[i], status: i === 2 ? 'inactive' : 'active', move: i % 3 === 0 ? 'PARALLEL' : 'SEQUENTIAL', sys: i === 0 }; });
+  function draw() {
+    U.$('#tl').innerHTML = tasks.map(function (t, i) { return '<div class="task-mgmt-item' + (i === 0 ? ' is-first' : '') + (i === tasks.length - 1 ? ' is-last' : '') + '" data-i="' + i + '"><div class="task-mgmt-item__rail"><span class="task-mgmt-item__line"></span><span class="task-mgmt-item__number">' + String(i + 1).padStart(2, '0') + '</span></div><div class="task-mgmt-item__box"><img src="assets/app/img/DragIcon.svg" alt="Drag" class="task-mgmt-item__handle"><div class="task-mgmt-item__icon"><i class="pi ' + t.icon + '"></i></div><div class="task-mgmt-item__name">' + t.label + '</div><div class="task-mgmt-field task-mgmt-field--status">' + U.statusBadge(t.status, { clickable: true, attrs: 'data-act="status"' }) + '</div><div class="task-mgmt-field task-mgmt-field--badge">' + U.statusBadge(t.move, { label: t.move === 'PARALLEL' ? 'Parallel' : 'Sequential', color: t.move === 'PARALLEL' ? 'info' : 'warning', clickable: true, attrs: 'data-act="move"' }) + '</div>' + (t.sys ? '' : '<button type="button" class="p-button p-component table-action-btn" title="Edit" data-act="edit"><i class="pi pi-pen-to-square"></i></button><button type="button" class="p-button p-component table-action-icon-danger" title="Delete" data-act="delete"><i class="pi pi-trash"></i></button>') + '<button type="button" class="task-mgmt-icon-btn task-mgmt-icon-btn--round" title="Go to Action" data-act="go"><i class="pi pi-chevron-right"></i></button></div></div>'; }).join('');
+  }
+  var d = U.pdialog({ id: 'taskDlg', title: 'New Task', width: '620px', body: '<form id="tForm" novalidate><div class="row"><div class="col-md-6">' + U.f.input('Activity Name', 'activityName', { required: true, placeholder: 'Enter activity name' }) + '</div><div class="col-md-6">' + U.f.select('Activity Type', 'activityType', ['Document Upload', 'Form Fill', 'Task Completion', 'Acknowledgement'], { required: true, placeholder: 'Select activity type' }) + '</div></div><div class="row"><div class="col-md-6">' + U.f.toggle('Reviewer Required', 'reviewRequired', false, 'Yes', 'No') + '</div></div><div class="d-flex justify-content-end gap-2 mt-3"><button type="button" class="btn btn-outline-secondary" data-close>Cancel</button><button type="submit" class="btn btn-primary">Save</button></div></form>' });
+  var edit = -1;
+  U.$('#btnNew').onclick = function () { edit = -1; d.title('New Task'); U.$('#activityName').value = ''; d.open(); };
+  U.$('#tl').addEventListener('click', function (e) {
+    var it = e.target.closest('.task-mgmt-item'), a = e.target.closest('[data-act]'); if (!it) return; var t = tasks[+it.getAttribute('data-i')];
+    var act = a ? a.getAttribute('data-act') : 'go'; e.stopPropagation();
+    if (act === 'status') U.confirm({ header: 'Confirm Status Change', acceptClass: 'p-button-info', message: 'Are you sure you want to change the status of <b>' + t.label + '</b>?', accept: function () { t.status = t.status === 'active' ? 'inactive' : 'active'; draw(); } });
+    else if (act === 'move') { t.move = t.move === 'PARALLEL' ? 'SEQUENTIAL' : 'PARALLEL'; draw(); }
+    else if (act === 'edit') { edit = tasks.indexOf(t); d.title('Edit Task'); U.$('#activityName').value = t.label; d.open(); }
+    else if (act === 'delete') U.confirm({ header: 'Confirm Deletion', message: 'Are you sure you want to delete <b>' + t.label + '</b>?', accept: function () { tasks.splice(tasks.indexOf(t), 1); draw(); U.toast('success', 'Task deleted successfully'); } });
+    else U.toast('info', 'The stage detail page is not part of this UI reference.');
+  });
+  U.$('#tForm').addEventListener('submit', function (e) { e.preventDefault(); if (!U.validate(this)) return; var n = U.$('#activityName').value; if (edit > -1) tasks[edit].label = n; else tasks.push({ id: 99, label: n, icon: 'pi-file', status: 'active', move: 'SEQUENTIAL' }); d.close(); draw(); U.toast('success', 'Task saved successfully'); });
+  draw();
+  U.init();
+};
+</script>
+</body>
+</html>

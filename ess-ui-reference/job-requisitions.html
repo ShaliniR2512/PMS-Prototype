@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#008B8B">
+<title>Job Requisitions | ESS UI Reference</title>
+<!-- Same stylesheet order as the app: compiled app CSS first, Bootstrap appended after it (see src/bootstrapEss.tsx) -->
+<link rel="stylesheet" href="assets/app/style.css">
+<link rel="stylesheet" href="assets/app/bootstrap.min.css">
+<link rel="stylesheet" href="assets/css/ref.css">
+</head>
+<body>
+<div id="ess-topbar"></div>
+<div class="app-content-shift">
+<div class="container-padding">
+<div class="ref-note"><i class="pi pi-info-circle"></i> UI reference &middot; <b>Job Requisitions</b> &middot; static mock data</div>
+<div class="breadcrumb-header-container"><div class="breadcrumb-header-left" id="ess-breadcrumb"></div><div class="breadcrumb-header-right"></div></div>
+<div class="main-table-container"><div id="rt"></div></div>
+<div class="p-dialog-mask p-component-overlay p-dialog-center" id="cmtDlg" style="display:none"><div class="p-dialog p-component" style="width:50vw" role="dialog"><div class="p-dialog-header"><span class="p-dialog-title"><span id="cmtTitle">Approve Requisition</span></span><div class="p-dialog-header-icons"><button type="button" class="p-dialog-header-icon p-dialog-header-close p-link" data-close aria-label="Close"><span class="p-dialog-header-close-icon pi pi-times"></span></button></div></div><div class="p-dialog-content p-3"><form id="cmtForm" novalidate><div class="textarea-input-wrapper" data-field><p class="input-label-name">Comments <span style="color:red">*</span></p><textarea rows="4" class="p-inputtextarea p-inputtext p-component custom-input" placeholder="Add your comments" required></textarea></div><div class="dialog-action-btn"><button type="button" class="p-button p-component p-button-outlined" data-close><span class="p-button-label p-c">Cancel</span></button><button type="submit" class="p-button p-component " ><span class="p-button-label p-c">Submit</span></button></div></form></div></div></div>
+<div class="p-dialog-mask p-component-overlay p-dialog-center" id="histDlg" style="display:none"><div class="p-dialog p-component" style="width:50vw" role="dialog"><div class="p-dialog-header"><span class="p-dialog-title">Workflow History</span><div class="p-dialog-header-icons"><button type="button" class="p-dialog-header-icon p-dialog-header-close p-link" data-close aria-label="Close"><span class="p-dialog-header-close-icon pi pi-times"></span></button></div></div><div class="p-dialog-content p-3"><ul class="ref-timeline"><li><b>Created</b> by Meera Nair<small>03 Jun 2026, 10:12</small></li><li><b>Submitted</b> for approval<small>03 Jun 2026, 10:20</small></li><li><b>Approved</b> by Finance Head<small>05 Jun 2026, 16:45</small></li><li><b>Pending</b> with HR Head<small>Awaiting action</small></li></ul></div></div></div>
+</div>
+</div>
+<script src="assets/js/mock-data.js"></script>
+<script src="assets/js/ess.js"></script>
+<script>
+ESS.shell({module:'ta',page:'requisitions'});
+document.getElementById('ess-breadcrumb').innerHTML=ESS.breadcrumb([{label:'TA'},{label:'Requisition'},{label:'Approval'}]);
+(function(){
+
+var R=MOCK.requisitions,S=['All','Draft','Pending','Approved','Rejected'],cur='All';
+var t=ESS.table(document.getElementById('rt'),{rows:R,pageSize:7,columnChooser:true,countLabel:'Requisitions',searchPlaceholder:'Search requisitions...',
+ toolbar:'<a class="apply-btn" href="job-requisition-create.html" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px"><i class="pi pi-plus"></i> New Requisition</a><button type="button" class="apply-btn" style="background:#fff;color:#008B8B" data-toast="success|Export started|requisitions.xlsx (mock)"><i class="pi pi-download"></i> Export</button>',
+ columns:[{field:'requisitionNo',header:'Requisition No.',body:function(r){return '<a class="ws-link-cell" href="job-requisition-create.html">'+r.requisitionNo+'</a>';}},{field:'role',header:'Role',align:'left'},{field:'department',header:'Department'},{field:'location',header:'Location'},{field:'jobs',header:'Positions'},{field:'raisedBy',header:'Raised By'},{field:'raisedOn',header:'Raised On'},{field:'approval',header:'Approval Status',body:function(r){return ESS.badge(r.approval);}},
+ {field:'action',header:'Action',body:function(r){var ib=function(a,ic,cls,tt){return '<button type="button" class="ws-action-btn '+cls+'" title="'+tt+'" data-act="'+a+'"><i class="pi pi-'+ic+'"></i></button>';};return '<span class="d-inline-flex gap-1">'+ib('hist','history','','History')+(r.approval==='Pending'?ib('ok','check','ws-action-btn-approve','Approve')+ib('no','times','ws-action-btn-reject','Reject'):'')+(r.approval==='Draft'?ib('del','trash','ws-action-btn-reject','Delete'):'')+'</span>';}}],
+ onAction:function(a,row){if(a==='hist')ESS.dialog('histDlg').open();else if(a==='del')ESS.confirm({title:'Delete',message:'Delete draft '+row.requisitionNo+'? This cannot be undone.',onAccept:function(){ESS.toast('success','Deleted',row.requisitionNo+' removed (mock)');}});else{document.getElementById('cmtTitle').textContent=(a==='ok'?'Approve ':'Reject ')+row.requisitionNo;ESS.dialog('cmtDlg').open();}}});
+var host=document.createElement('div');host.className='ws-status-tabs';host.id='rs';document.getElementById('rt').parentNode.insertBefore(host,document.getElementById('rt'));
+function tabs(){host.innerHTML=S.map(function(s){var n=R.filter(function(r){return s==='All'||r.approval===s;}).length;return '<button type="button" class="ws-status-tab'+(cur===s?' active':'')+'" data-s="'+s+'">'+s+'<span class="ws-status-count">('+String(n).padStart(2,'0')+')</span></button>';}).join('');}
+host.addEventListener('click',function(e){var b=e.target.closest('[data-s]');if(!b)return;cur=b.getAttribute('data-s');tabs();t.setFilter(cur==='All'?null:function(r){return r.approval===cur;});});tabs();
+document.getElementById('cmtForm').addEventListener('submit',function(e){e.preventDefault();if(ESS.validate(this)){ESS.dialog('cmtDlg').close();ESS.toast('success','Saved','Your decision was recorded (mock).');}});
+
+})();
+</script>
+</body>
+</html>

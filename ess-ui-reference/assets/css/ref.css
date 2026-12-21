@@ -1,0 +1,46 @@
+/* Reference-only helpers. Everything visual comes from assets/app/style.css (the app's compiled CSS)
+   and assets/app/bootstrap.min.css. This file only holds things the app does not have as CSS:
+   the demo ribbon, index hub, SVG chart legend, floating filter panel position. */
+.ref-note{display:inline-flex;align-items:center;gap:.4rem;background:#fffbea;border:1px solid #f5e1a4;border-radius:8px;padding:.15rem .7rem;font-size:12px;color:#7a5d00;margin-bottom:.3rem}
+.ref-panel{position:absolute;right:0;top:calc(100% + 8px);z-index:1150;background:#fff;border-radius:16px;box-shadow:0 12px 36px rgba(0,0,0,.2);padding:1.2rem;border:1px solid #E4E7EC}
+.ref-legend{display:flex;gap:1rem;flex-wrap:wrap;font-size:12px;color:#475467;margin-top:.4rem}
+.ref-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
+.ref-chip{display:inline-flex;align-items:center;padding:2px 10px;border-radius:14px;background:#E6F7F7;color:#006F6F;font-size:12px;font-weight:600;margin:2px}
+.ref-card{background:#fff;border-radius:16px;box-shadow:0 2px 16px rgba(0,0,0,.08);padding:1.25rem}
+.ref-card-title{font-size:16px;font-weight:700;color:#111;margin:0 0 .8rem}
+.ref-timeline{list-style:none;margin:0;padding:0 0 0 14px;border-left:2px solid #CCEFEF}
+.ref-timeline li{position:relative;padding:0 0 1rem 1rem;font-size:13px}
+.ref-timeline li::before{content:"";position:absolute;left:-21px;top:4px;width:12px;height:12px;border-radius:50%;background:#008B8B;border:2px solid #fff;box-shadow:0 0 0 2px #99DFDF}
+.ref-timeline small{display:block;color:#667085}
+.ref-kv .k{font-size:12px;color:#667085}.ref-kv .v{font-size:14px;font-weight:500;color:#101828}
+.ref-funnel{display:flex;align-items:center;gap:.8rem;margin:.4rem 0;font-size:13px}
+.ref-funnel .bar{height:28px;border-radius:6px;background:linear-gradient(90deg,#008B8B,#20B2AA);color:#fff;padding:0 10px;display:flex;align-items:center;font-weight:600;min-width:34px}
+.ref-cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.ref-cal-grid .dow{font-size:12px;font-weight:600;color:#667085;padding:4px}
+.ref-cal-cell{min-height:72px;border:1px solid #E4E7EC;border-radius:10px;padding:4px 6px;text-align:left;font-size:12px;background:#fff}
+.ref-cal-cell.other{background:#fafafa;color:#d0d5dd}.ref-cal-cell.today{border-color:#008B8B;box-shadow:inset 0 0 0 1px #008B8B}
+.ref-ev{display:block;margin-top:3px;padding:1px 6px;border-radius:6px;font-size:10.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ref-ev.leave{background:rgba(34,197,94,.15);color:#157a3a}.ref-ev.pending{background:rgba(234,179,8,.15);color:#8a6a05}.ref-ev.holiday{background:#ffedd5;color:#c2410c}
+.ref-acc{border:1px solid #E4E7EC;border-radius:14px;margin-bottom:.6rem;overflow:hidden;background:#fff}
+.ref-acc-head{width:100%;display:flex;align-items:center;justify-content:space-between;background:#E6F7F7;border:none;padding:.8rem 1rem;font-weight:700;color:#085B5B;cursor:pointer;font-size:14px}
+.ref-acc-body{display:none;padding:1rem}.ref-acc.open .ref-acc-body{display:block}
+.ref-stepper{display:flex;margin:.5rem 0 1.4rem}
+.ref-step{flex:1;text-align:center;position:relative;font-size:12.5px;color:#667085}
+.ref-step::before{content:"";position:absolute;top:15px;left:-50%;width:100%;height:3px;background:#E4E7EC}.ref-step:first-child::before{display:none}
+.ref-step .dot{width:32px;height:32px;border-radius:50%;background:#fff;border:2px solid #D0D5DD;display:grid;place-items:center;margin:0 auto 4px;position:relative;z-index:1;font-weight:700}
+.ref-step.done .dot{background:#008B8B;border-color:#008B8B;color:#fff}.ref-step.done::before,.ref-step.cur::before{background:#008B8B}.ref-step.cur .dot{border-color:#008B8B;color:#008B8B;box-shadow:0 0 0 4px rgba(0,139,139,.15)}
+.ref-step.cur,.ref-step.done{color:#1D2939;font-weight:600}
+.ref-file-drop{border:2px dashed #99DFDF;border-radius:14px;padding:1.4rem;text-align:center;color:#667085;background:rgba(0,139,139,.05);cursor:pointer}
+.ref-hub{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:1rem}
+.ref-hub a{display:block;background:#fff;border-radius:16px;padding:1.1rem 1.2rem;border:1px solid #E4E7EC;color:inherit;text-decoration:none;transition:transform .15s,box-shadow .15s}
+.ref-hub a:hover{transform:translateY(-3px);box-shadow:0 10px 24px rgba(0,139,139,.18);border-color:#99DFDF}
+.ref-hub h3{font-size:1.02rem;color:#085B5B;margin:.3rem 0;font-weight:700}.ref-hub p{margin:0 0 .6rem;font-size:13px;color:#475467}
+.ref-tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;background:#E6F7F7;color:#006F6F;margin:0 4px 4px 0}
+.ref-mod{font-size:11px;font-weight:700;color:#667085;text-transform:uppercase;letter-spacing:.5px}
+
+/* PrimeReact core list reset for BreadCrumb (<ol class="p-breadcrumb-list">) */
+.p-breadcrumb .p-breadcrumb-list{padding:0;list-style:none;display:flex;align-items:center;flex-wrap:wrap}
+.p-breadcrumb .p-breadcrumb-list li{display:flex;align-items:center}
+.p-breadcrumb .p-breadcrumb-list li .p-menuitem-link{text-decoration:none;display:flex;align-items:center}
+/* PrimeReact core: calendar input fills the wrapper next to the trigger */
+.p-calendar-w-btn>.p-inputtext{flex:1 1 auto;width:1%}

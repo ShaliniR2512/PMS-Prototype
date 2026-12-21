@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard – Novanta (UI reference)</title>
+<link rel="icon" href="assets/app/img/favicon.png">
+<!-- same order as dist/index.html of the app: vendor, prime-vendor, bootstrap-vendor, app css -->
+<!-- PrimeReact injects its core component CSS at runtime (inside @layer primereact); static copy of it: -->
+<link rel="stylesheet" href="assets/app/primereact-core.css">
+<link rel="stylesheet" href="assets/app/vendor.css">
+<link rel="stylesheet" href="assets/app/prime-vendor.css">
+<link rel="stylesheet" href="assets/app/bootstrap-vendor.css">
+<link rel="stylesheet" href="assets/app/index.css">
+<link rel="stylesheet" href="assets/app/app-delta.css">
+<link rel="stylesheet" href="assets/css/ref.css">
+</head>
+<body>
+<div id="page">
+<div id="dash"></div><script src="assets/js/dashboard.js"></script>
+</div>
+<script src="assets/js/icons.js"></script>
+<script src="assets/js/menus.js"></script>
+<script src="assets/js/pages.js"></script>
+<script src="assets/js/mock-data.js"></script>
+<script src="assets/js/ui.js"></script>
+<script>
+window.__refInit = function () {
+  var U = UI, M = MOCK;
+  var mod = localStorage.getItem('selectedModule') || 'core-hr'; if (!REF_MENUS[mod]) mod = 'core-hr';
+  U.shell({ module: mod, link: '/dashboard' });
+  var names = { 'core-hr': 'Core HR Dashboard', ta: 'Talent Acquisition Dashboard', pms: 'Performance Dashboard', ee: 'Employee Experience Dashboard', analytics: 'Analytics Dashboard' };
+  REF_DASH({ title: names[mod], themes: [names[mod], 'Corporate Teal', 'Executive Blue'], kpis: M.kpis[mod].map(function (k) { return [k[0], k[1]]; }), charts: [{title:"Headcount by Department",type:"bar",labels:["HR","Finance","IT","Sales","Ops"],series:[{name:"Employees",data:[42,38,120,86,64]}]},{title:"Status Distribution",type:"donut",items:[{label:"Open",value:24},{label:"In Progress",value:18},{label:"Resolved",value:46},{label:"Closed",value:12}]},{title:"Monthly Trend",type:"line",labels:["Jul","Aug","Sep","Oct","Nov","Dec"],series:[{name:"Requests",data:[20,34,28,45,40,52]}]},{title:"Requests by Type",type:"bar",labels:["Leave","Payroll","IT","Admin"],series:[{name:"Raised",data:[30,22,40,15]},{name:"Resolved",data:[26,20,31,12]}]}] });
+  U.init();
+};
+</script>
+</body>
+</html>

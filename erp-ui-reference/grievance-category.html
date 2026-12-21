@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Category Master – Novanta (UI reference)</title>
+<link rel="icon" href="assets/app/img/favicon.png">
+<!-- same order as dist/index.html of the app: vendor, prime-vendor, bootstrap-vendor, app css -->
+<!-- PrimeReact injects its core component CSS at runtime (inside @layer primereact); static copy of it: -->
+<link rel="stylesheet" href="assets/app/primereact-core.css">
+<link rel="stylesheet" href="assets/app/vendor.css">
+<link rel="stylesheet" href="assets/app/prime-vendor.css">
+<link rel="stylesheet" href="assets/app/bootstrap-vendor.css">
+<link rel="stylesheet" href="assets/app/index.css">
+<link rel="stylesheet" href="assets/app/app-delta.css">
+<link rel="stylesheet" href="assets/css/ref.css">
+</head>
+<body>
+<div id="page">
+<div class="container-fluid px-0"><div id="hdr"></div><div class="costcenter-grid mb-4"><div id="grid"></div></div></div>
+</div>
+<script src="assets/js/icons.js"></script>
+<script src="assets/js/menus.js"></script>
+<script src="assets/js/pages.js"></script>
+<script src="assets/js/mock-data.js"></script>
+<script src="assets/js/ui.js"></script>
+<script>
+window.__refInit = function () {
+  var U = UI, M = MOCK;
+  U.shell({ module: 'ee', link: '/ee/grievance-redressal/grievance-category-master' });
+  U.$('#hdr').innerHTML = U.breadcrumbHeader('Category Master', [{ label: 'Employee Experience' }, { label: 'Help Desk' }, { label: 'Category Master' }]);
+  var sel = null, all = M.grievanceCategories.map(function (c, i) { return { id: c.id, categoryCode: c.categoryCode, categoryName: c.categoryName, resp: ['Anita Sharma, Rahul Verma', 'Priya Nair', 'Karthik Rao, Meena Iyer, Sanjay Gupta'][i % 3], isActive: i % 4 !== 3, type: i % 2 ? 2 : 1 }; });
+  var allIc = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="COL" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>';
+  function mod(k) { return (REF_MODULES.filter(function (m) { return m.key === k; })[0] || {}).icon || ''; }
+  function toggle() {
+    var opts = [['All', null, allIc.replace('COL', sel === null ? 'var(--primary-color)' : '#495057')], ['Helpdesk', 1, mod('ee')], ['Asset', 2, mod('cpsm')]], idx = opts.findIndex(function (o) { return o[1] === sel; });
+    return '<div class="position-relative d-flex align-items-center bg-light border p-1 rounded-pill segmented-toggle-container" style="width:320px"><div class="toggle-highlight" style="position:absolute;top:4px;bottom:4px;width:calc((100% - 8px) / 3);left:calc(4px + ((100% - 8px) / 3) * ' + idx + ');background-color:var(--primary-color);border-radius:20px;transition:all .3s cubic-bezier(.4,0,.2,1);z-index:1;opacity:1"></div>' +
+      opts.map(function (o) { var on = o[1] === sel; return '<div data-type="' + o[1] + '" class="d-flex align-items-center justify-content-center gap-2 h-100 position-relative toggle-option ' + (on ? 'selected' : 'unselected') + '" style="width:33.333%;z-index:2;cursor:pointer"><div class="icon-circle ' + (on ? 'selected' : 'unselected') + '">' + o[2].replace(/width="1\d" height="1\d"/, 'width="11" height="11"') + '</div><span>' + o[0] + '</span></div>'; }).join('') + '</div>';
+  }
+  function hdr() { return '<div class="d-flex justify-content-between align-items-center w-100"><h5 class="mb-0 fw-semibold" style="color:#344054">List</h5><div class="d-flex justify-content-end gap-2">' + toggle() + '<button type="button" class="p-button p-component button-primary rounded-pill d-flex align-items-center gap-1" id="btnNew" style="padding:6px 20px;font-weight:500"' + (sel === null ? ' disabled' : '') + '><i class="bi bi-plus" style="font-size:1.1rem"></i> New</button></div></div>'; }
+  var t = U.table(U.$('#grid'), {
+    header: hdr(), rows: all,
+    columns: [
+      { field: 'categoryCode', header: 'Category Code' }, { field: 'categoryName', header: 'Category Name' },
+      { field: 'resp', header: 'Primary Responsibility', body: function (r) { var n = r.resp.split(', '); return n.length > 2 ? '<span class="d-inline-flex align-items-center gap-1" title="' + U.esc(r.resp) + '"><span>' + U.esc(n.slice(0, 2).join(', ')) + '</span><span class="badge bg-secondary-subtle text-secondary border px-1" style="font-size:.75rem;cursor:pointer">+' + (n.length - 2) + '</span></span>' : U.esc(r.resp); } },
+      { field: 'isActive', header: 'Status', body: function (r) { return '<span class="datatable-status-badge datatable-status-' + (r.isActive ? 'Active' : 'InActive') + ' pointer" data-act="status" style="cursor:pointer" title="Click to change status">' + (r.isActive ? 'Active' : 'InActive') + '</span>'; } },
+      { header: 'Action', filter: false, sortable: false, body: function () { return '<div class="actions-column d-flex justify-content-center align-items-center gap-2"><button type="button" class="p-button p-component table-action-btn" data-act="edit" title="Edit"><i class="pi pi-pen-to-square"></i></button><button type="button" class="p-button p-component table-action-icon-danger" data-act="delete" title="Delete"><i class="pi pi-trash"></i></button></div>'; } }
+    ],
+    onAction: function (a, row) {
+      if (a === 'delete') U.confirm({ header: 'Confirm Deletion', message: 'Are you sure you want to delete <span class="delete-message-name-code">"' + row.categoryCode + ' | ' + row.categoryName + '"</span>?', accept: function () { all.splice(all.indexOf(row), 1); apply(); U.toast('success', 'Category deleted'); } });
+      else if (a === 'status') U.confirm({ header: 'Confirm Status Change', message: 'Are you sure you want to ' + (row.isActive ? 'deactivate' : 'activate') + ' <b>' + row.categoryName + '</b>?', accept: function () { row.isActive = !row.isActive; apply(); U.toast('success', 'Status updated'); } });
+      else U.toast('info', 'Category form is not part of this UI reference.');
+    }
+  });
+  function apply() { t.setRows(all.filter(function (r) { return sel === null || r.type === sel; })); U.$('#grid [data-hdr]').innerHTML = hdr(); }
+  U.$('#grid').addEventListener('click', function (e) { var o = e.target.closest('[data-type]'); if (o) { var v = o.getAttribute('data-type'); sel = v === 'null' ? null : +v; apply(); } if (e.target.closest('#btnNew')) U.toast('info', 'Category form is not part of this UI reference.'); });
+  U.init();
+};
+</script>
+</body>
+</html>

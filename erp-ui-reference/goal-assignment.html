@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Goal Assignment – Novanta (UI reference)</title>
+<link rel="icon" href="assets/app/img/favicon.png">
+<!-- same order as dist/index.html of the app: vendor, prime-vendor, bootstrap-vendor, app css -->
+<!-- PrimeReact injects its core component CSS at runtime (inside @layer primereact); static copy of it: -->
+<link rel="stylesheet" href="assets/app/primereact-core.css">
+<link rel="stylesheet" href="assets/app/vendor.css">
+<link rel="stylesheet" href="assets/app/prime-vendor.css">
+<link rel="stylesheet" href="assets/app/bootstrap-vendor.css">
+<link rel="stylesheet" href="assets/app/index.css">
+<link rel="stylesheet" href="assets/app/app-delta.css">
+<link rel="stylesheet" href="assets/css/ref.css">
+</head>
+<body>
+<div id="page">
+<div class="goal-library-update-dt white-bg">
+  <div id="hdr"></div>
+  <div id="grid"></div>
+</div>
+</div>
+<script src="assets/js/icons.js"></script>
+<script src="assets/js/menus.js"></script>
+<script src="assets/js/pages.js"></script>
+<script src="assets/js/mock-data.js"></script>
+<script src="assets/js/ui.js"></script>
+<script>
+window.__refInit = function () {
+  var U = UI, M = MOCK;
+  U.shell({ module: 'pms', link: '/goal-management/goal-assignment-list' });
+  U.$('#hdr').innerHTML = U.breadcrumbHeader('Goal Assingment', [{ label: 'Goal Management' }, { label: 'Goal Assingment' }]);
+  var measures = ['Increase monthly revenue', 'Reduce ticket resolution time', 'Complete certification program', 'Improve customer satisfaction score', 'Launch product module', 'Reduce attrition in team', 'Audit compliance closure', 'Training hours per employee', 'Deliver project milestones', 'Cost saving initiatives'];
+  var rows = measures.map(function (m, i) { return { id: i + 1, measureDescription: m, uomName: ['Percentage', 'Hours', 'Number', 'Rating'][i % 4], goalAssignmentDate: ['Apr 2026', 'May 2026', 'Jun 2026', 'Jul 2026'][i % 4] }; });
+  U.table(U.$('#grid'), {
+    header: U.listHeader('<button type="button" class="btn button-primary" id="btnNew"><i class="bi bi-plus"></i> Assign Goal</button>'),
+    rows: rows,
+    columns: [
+      { field: 'measureDescription', header: 'Measure Description' }, { field: 'uomName', header: 'UOM' }, { field: 'goalAssignmentDate', header: 'Assigned Month', width: '18%' },
+      { header: 'Status', filter: false, sortable: false, body: function () { return '<div class="actions-column d-flex justify-content-center align-items-center gap-2"><i class="pi pi-eye view-icon-cls pointer" data-act="view"></i></div>'; } }
+    ],
+    onAction: function () { U.toast('info', 'Goal assignment detail is not part of this UI reference.'); }
+  });
+  U.$('#btnNew').onclick = function () { U.toast('info', 'Goal assignment form is not part of this UI reference.'); };
+  U.init();
+};
+</script>
+</body>
+</html>

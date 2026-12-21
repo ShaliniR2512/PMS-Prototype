@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Report Filters – Novanta (UI reference)</title>
+<link rel="icon" href="assets/app/img/favicon.png">
+<!-- same order as dist/index.html of the app: vendor, prime-vendor, bootstrap-vendor, app css -->
+<!-- PrimeReact injects its core component CSS at runtime (inside @layer primereact); static copy of it: -->
+<link rel="stylesheet" href="assets/app/primereact-core.css">
+<link rel="stylesheet" href="assets/app/vendor.css">
+<link rel="stylesheet" href="assets/app/prime-vendor.css">
+<link rel="stylesheet" href="assets/app/bootstrap-vendor.css">
+<link rel="stylesheet" href="assets/app/index.css">
+<link rel="stylesheet" href="assets/app/app-delta.css">
+<link rel="stylesheet" href="assets/css/ref.css">
+</head>
+<body>
+<div id="page">
+<div class="container-fluid px-0"><div id="hdr"></div><div class="costcenter-grid mb-4"><div id="grid"></div></div></div>
+</div>
+<script src="assets/js/icons.js"></script>
+<script src="assets/js/menus.js"></script>
+<script src="assets/js/pages.js"></script>
+<script src="assets/js/mock-data.js"></script>
+<script src="assets/js/ui.js"></script>
+<script>
+window.__refInit = function () {
+  var U = UI, M = MOCK;
+  U.shell({ module: 'analytics', link: '/analytics/report-filter' });
+  U.$('#hdr').outerHTML = U.titleRow('Report Filters', ['Analytics', 'Configuration', 'Report Filters']);
+  var types = ['Dropdown', 'Multi Select', 'Calendar', 'Text'], rows = M.filters.map(function (f, i) { return { id: i + 1, name: f[0] + ' Filter', type: f[1], owner: i % 2 ? 'Custom' : 'Standard', created: ['12/10/2026','03/11/2026','21/11/2026','05/12/2026'][i % 4] }; });
+  function acts() { return '<div class="actions-column d-flex justify-content-center align-items-center gap-2"><img src="assets/app/img/edit.svg" alt="Edit" class="pointer" data-act="edit"><img src="assets/app/img/delete.svg" alt="Delete" class="pointer" data-act="delete"></div>'; }
+  var t = U.table(U.$('#grid'), { striped: true, cls: 'border-0', header: '<div class="d-flex justify-content-between align-items-center"><h6 class="mb-0"></h6><button type="button" class="btn btn-primary" id="btnNew">+ Add Filter</button></div>', rows: rows,
+    columns: [{ field: 'name', header: 'Filter Name' }, { field: 'type', header: 'Filter Type' }, { field: 'owner', header: 'Owner Type' }, { field: 'created', header: 'Created Date' }, { header: 'Actions', filter: false, sortable: false, body: acts }],
+    onAction: function (a, row) {
+      if (a === 'delete') U.confirm({ header: 'Confirm Deletion', message: 'Are you sure you want to delete "<span class="delete-message-name-code">' + row.name + '</span>"?', accept: function () { rows.splice(rows.indexOf(row), 1); t.setRows(rows); U.toast('success', 'Filter deleted'); } });
+      else openForm(row);
+    } });
+  var m = U.modal({ id: 'rfModal', backdrop: 'static', title: 'Add Report Filter', body: '<form id="rfForm" novalidate><div class="mb-3 row"><div class="col-md-12">' + U.f.input('Filter Name', 'filterName', { required: true, placeholder: 'Enter Filter Name' }) + '</div></div><div class="mb-3 row"><div class="col-md-12">' + U.f.select('Filter Type', 'reportFilterType', types, { required: true, placeholder: 'Select Filter Type' }) + '</div></div><div class="row"><div class="col d-flex justify-content-end gap-2"><button type="button" class="btn btn-outline-secondary" id="rfClear">Clear</button><button type="submit" class="btn btn-primary" id="rfSubmit">Submit</button></div></div></form>' });
+  function openForm(row) { m.title(row ? 'Edit Report Filter' : 'Add Report Filter'); m.open(); U.$('#rfForm').reset(); if (row) U.$('#filterName').value = row.name; U.$('#rfSubmit').textContent = row ? 'Update' : 'Submit'; U.$('#rfClear').style.display = row ? 'none' : ''; }
+  U.$('#btnNew').onclick = function () { openForm(); };
+  U.$('#rfClear').onclick = function () { U.$('#rfForm').reset(); };
+  U.$('#rfForm').addEventListener('submit', function (e) { e.preventDefault(); if (!U.validate(this)) return; m.close(); U.toast('success', 'Report filter saved'); });
+  U.init();
+};
+</script>
+</body>
+</html>

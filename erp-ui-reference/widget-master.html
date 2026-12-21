@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Widget Master – Novanta (UI reference)</title>
+<link rel="icon" href="assets/app/img/favicon.png">
+<!-- same order as dist/index.html of the app: vendor, prime-vendor, bootstrap-vendor, app css -->
+<!-- PrimeReact injects its core component CSS at runtime (inside @layer primereact); static copy of it: -->
+<link rel="stylesheet" href="assets/app/primereact-core.css">
+<link rel="stylesheet" href="assets/app/vendor.css">
+<link rel="stylesheet" href="assets/app/prime-vendor.css">
+<link rel="stylesheet" href="assets/app/bootstrap-vendor.css">
+<link rel="stylesheet" href="assets/app/index.css">
+<link rel="stylesheet" href="assets/app/app-delta.css">
+<link rel="stylesheet" href="assets/css/ref.css">
+</head>
+<body>
+<div id="page">
+<div class="container-fluid px-0"><div id="hdr"></div><div class="costcenter-grid mb-4"><div id="grid"></div></div></div>
+</div>
+<script src="assets/js/icons.js"></script>
+<script src="assets/js/menus.js"></script>
+<script src="assets/js/pages.js"></script>
+<script src="assets/js/mock-data.js"></script>
+<script src="assets/js/ui.js"></script>
+<script>
+window.__refInit = function () {
+  var U = UI, M = MOCK;
+  U.shell({ module: 'analytics', link: '/analytics/widget-master' });
+  U.$('#hdr').outerHTML = U.titleRow('Widget Master', ['Analytics', 'Configuration', 'Widget Master']);
+  var rows = M.widgets.map(function (w, i) { return { id: w.id, widgetCode: w.widgetCode, widgetName: w.widgetName, widgetType: w.widgetType, cat: ['Standard','Custom'][i % 2] }; });
+  function acts(r) { var std = r.cat === 'Standard'; return '<div class="actions-column d-flex justify-content-center align-items-center gap-2"><img src="assets/app/img/EyeSvg.svg" alt="view" style="cursor:pointer" data-act="view"><img src="assets/app/img/mapping.svg" alt="Map" style="cursor:pointer" data-act="map">' + (std ? '' : '<img src="assets/app/img/edit.svg" alt="Edit" style="cursor:pointer" data-act="edit"><img src="assets/app/img/delete.svg" alt="Delete" style="cursor:pointer" data-act="delete">') + '</div>'; }
+  var t = U.table(U.$('#grid'), { striped: true, cls: 'border-0', header: '<div class="d-flex justify-content-between align-items-center"><h6 class="mb-0"></h6><button type="button" class="btn btn-primary" id="btnNew">+ Add Widget</button></div>', rows: rows,
+    columns: [{ field: 'widgetCode', header: 'Widget Code' }, { field: 'widgetName', header: 'Widget Name' }, { field: 'widgetType', header: 'Widget Type' }, { field: 'cat', header: 'Widget Category' }, { header: 'Actions', filter: false, sortable: false, body: acts }],
+    onAction: function (a, row) {
+      if (a === 'delete') U.confirm({ header: 'Confirm Deletion', message: 'Are you sure you want to delete "<span class="delete-message-name-code">' + row.widgetCode + ' | ' + row.widgetName + '</span>"?', accept: function () { rows.splice(rows.indexOf(row), 1); t.setRows(rows); U.toast('success', 'Widget deleted'); } });
+      else if (a === 'view') { U.charts.bar(U.$('#wgPrev'), ['Q1','Q2','Q3','Q4'], [{ name: row.widgetName, data: [12, 19, 15, 24] }]); chart.open(); }
+      else if (a === 'map') { jr.open(); }
+      else U.toast('info', 'Widget form is not part of this UI reference.');
+    } });
+  var jr = U.modal({ id: 'jrModal', backdrop: 'static', title: 'Assign Job Role Category', body: '<form id="jrForm" novalidate><div class="mb-3">' + U.f.select('Job Role Category', 'jobRoleCategoryId', ['Executive','Manager','Individual Contributor','Support'], { required: true, placeholder: 'Select Job Role Category' }) + '</div><div class="d-flex justify-content-end gap-2"><button type="button" class="btn btn-outline-secondary" id="jrCancel">Cancel</button><button type="submit" class="btn btn-primary">Submit</button></div></form>' });
+  var chart = U.modal({ id: 'chartModal', backdrop: 'static', title: 'Chart Preview', body: '<div id="wgPrev"></div>' });
+  U.$('#jrCancel').onclick = function () { jr.close(); };
+  U.$('#jrForm').addEventListener('submit', function (e) { e.preventDefault(); if (!U.validate(this)) return; jr.close(); U.toast('success', 'Job role category assigned'); });
+  U.$('#btnNew').onclick = function () { U.toast('info', 'Widget form is not part of this UI reference.'); };
+  U.init();
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Department Master – Novanta (UI reference)</title>
+<link rel="icon" href="assets/app/img/favicon.png">
+<!-- same order as dist/index.html of the app: vendor, prime-vendor, bootstrap-vendor, app css -->
+<!-- PrimeReact injects its core component CSS at runtime (inside @layer primereact); static copy of it: -->
+<link rel="stylesheet" href="assets/app/primereact-core.css">
+<link rel="stylesheet" href="assets/app/vendor.css">
+<link rel="stylesheet" href="assets/app/prime-vendor.css">
+<link rel="stylesheet" href="assets/app/bootstrap-vendor.css">
+<link rel="stylesheet" href="assets/app/index.css">
+<link rel="stylesheet" href="assets/app/app-delta.css">
+<link rel="stylesheet" href="assets/css/ref.css">
+</head>
+<body>
+<div id="page">
+<div class="container-fluid px-0">
+  <div id="hdr"></div>
+  <form class="department-form" id="deptForm" novalidate>
+    <h5 class="fw-semiBold mb-3">Configuration</h5>
+    <div class="mb-3 row">
+      <div class="mb-3 col-md-4" id="f-code"></div>
+      <div class="mb-3 col-md-4" id="f-name"></div>
+      <div class="mb-3 col-md-4" id="f-short"></div>
+      <div class="mb-3 col-md-4" id="f-fn"></div>
+      <div class="mb-3 col-md-4" id="f-cc"></div>
+      <div class="mb-3 col-md-4" id="f-cal"></div>
+      <div class="mb-3 col-md-4" id="f-prod"></div>
+    </div>
+    <div class="form-buttons mt-4">
+      <button type="button" class="btn btn-outline-secondary" id="btnClear">Clear</button>
+      <button type="submit" class="btn btn-primary submit-button">Submit</button>
+    </div>
+  </form>
+  <div class="department-grid mb-4"><div class="grid-container" id="grid"></div></div>
+</div>
+</div>
+<script src="assets/js/icons.js"></script>
+<script src="assets/js/menus.js"></script>
+<script src="assets/js/pages.js"></script>
+<script src="assets/js/mock-data.js"></script>
+<script src="assets/js/ui.js"></script>
+<script>
+window.__refInit = function () {
+  var U = UI, M = MOCK;
+  U.shell({ module: 'core-hr', link: '/department-master' });
+  U.$('#hdr').outerHTML = U.titleRow('Department Master', ['Master Management', 'Department Master']);
+  var f = U.f;
+  U.$('#f-code').innerHTML = f.input('Department Code', 'departmentCode', { required: true, placeholder: 'Enter department code' });
+  U.$('#f-name').innerHTML = f.input('Department Name', 'departmentName', { required: true, placeholder: 'Enter department name' });
+  U.$('#f-short').innerHTML = f.input('Short Name', 'shortName', { required: true, placeholder: 'Enter short name' });
+  U.$('#f-fn').innerHTML = f.select('Function', 'functionId', M.functions, { placeholder: 'Select Function' });
+  U.$('#f-cc').innerHTML = f.select('Cost Center', 'costCenterId', M.costCenters, { placeholder: 'Select Cost Center' });
+  U.$('#f-cal').innerHTML = f.select('Calendar', 'calendarId', M.calendars, { required: true, placeholder: 'Select Calendar' });
+  U.$('#f-prod').innerHTML = f.toggle('Production Department', 'productionDepartment', false, 'Yes', 'No');
+  var rows = M.departments.slice();
+  var t = U.table(U.$('#grid'), {
+    header: U.listHeader(),
+    rows: rows,
+    columns: [
+      { field: 'orgUnitName', header: 'Organizational Unit' }, { field: 'departmentCode', header: 'Department Code' },
+      { field: 'departmentName', header: 'Department Name' }, { field: 'shortName', header: 'Short Name' },
+      { field: 'functionName', header: 'Function' }, { field: 'costCenterName', header: 'Cost Center' },
+      { field: 'calendarName', header: 'Calendar' }, { field: 'productionDepartmentValue', header: 'Production Department' },
+      { header: 'Actions', filter: false, sortable: false, body: function () { return U.actions({ view: true }); } }
+    ],
+    onAction: function (a, row) {
+      if (a === 'delete') U.confirm({ header: 'Confirm Deletion', message: 'Are you sure you want to delete <span class="delete-message-name-code">"' + row.departmentName + '"</span>?', accept: function () { rows.splice(rows.indexOf(row), 1); t.setRows(rows); U.toast('success', 'Department deleted successfully'); } });
+      else { U.$('#departmentCode').value = row.departmentCode; U.$('#departmentName').value = row.departmentName; U.$('#shortName').value = row.shortName; U.$('#departmentCode').disabled = a === 'edit'; U.toast('info', (a === 'edit' ? 'Editing ' : 'Viewing ') + row.departmentName); window.scrollTo(0, 0); }
+    }
+  });
+  U.$('#deptForm').addEventListener('submit', function (e) { e.preventDefault(); if (!U.validate(this)) return; rows.unshift({ id: 99, orgUnitName: M.ous[0], departmentCode: U.$('#departmentCode').value, departmentName: U.$('#departmentName').value, shortName: U.$('#shortName').value, functionName: '-', costCenterName: '-', calendarName: '-', productionDepartmentValue: 'No' }); t.setRows(rows); U.toast('success', 'Department saved successfully'); this.reset(); });
+  U.$('#btnClear').onclick = function () { U.$('#deptForm').reset(); U.$('#departmentCode').disabled = false; };
+  U.init();
+};
+</script>
+</body>
+</html>

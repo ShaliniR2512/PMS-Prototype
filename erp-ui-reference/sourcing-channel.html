@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sourcing Channel – Novanta (UI reference)</title>
+<link rel="icon" href="assets/app/img/favicon.png">
+<!-- same order as dist/index.html of the app: vendor, prime-vendor, bootstrap-vendor, app css -->
+<!-- PrimeReact injects its core component CSS at runtime (inside @layer primereact); static copy of it: -->
+<link rel="stylesheet" href="assets/app/primereact-core.css">
+<link rel="stylesheet" href="assets/app/vendor.css">
+<link rel="stylesheet" href="assets/app/prime-vendor.css">
+<link rel="stylesheet" href="assets/app/bootstrap-vendor.css">
+<link rel="stylesheet" href="assets/app/index.css">
+<link rel="stylesheet" href="assets/app/app-delta.css">
+<link rel="stylesheet" href="assets/css/ref.css">
+</head>
+<body>
+<div id="page">
+<div class="container-fluid">
+  <div id="hdr"></div>
+  <div class="container-fluid bg-white rounded-4 p-4 shadow-sm">
+    <div class="rounded-3 p-3 mb-4 d-flex align-items-start gap-3 br-primary" style="background:var(--secondary-color)">
+      <div class="text-center br-primary px-1" style="width:30px;height:30px;border-radius:50%;padding-top:4px"><i class="pi pi-link text-primary fw-bold"></i></div>
+      <div><div class="fw-bold mb-1 text-primary">Link Accounts</div><span class="text-primary">Connect your accounts to start sourcing candidates from multiple platforms.</span></div>
+    </div>
+    <div class="row g-4" id="cards"></div>
+  </div>
+</div>
+</div>
+<script src="assets/js/icons.js"></script>
+<script src="assets/js/menus.js"></script>
+<script src="assets/js/pages.js"></script>
+<script src="assets/js/mock-data.js"></script>
+<script src="assets/js/ui.js"></script>
+<script>
+window.__refInit = function () {
+  var U = UI, M = MOCK;
+  U.shell({ module: 'ta', link: '/ta/sourcing-channel' });
+  U.$('#hdr').innerHTML = U.breadcrumbHeader('Sourcing Channel', [{ label: 'TA' }, { label: 'Vendor & External Management' }, { label: 'Sourcing Channel' }]);
+  var P = [['linkedin', 'LinkedIn', 'rgba(10, 102, 194, 0.15)', 'rgba(10, 102, 194, 0.08)', 'linkedin.png', 'Connect your LinkedIn Recruiter account to seamlessly source candidates and synchronize job postings directly from our platform.'], ['naukri', 'Naukri', 'rgba(0, 153, 255, 0.15)', 'rgba(0, 153, 255, 0.08)', 'naukri.png', 'Integrate with Naukri.com to automatically import applicant resumes and track application statuses without leaving the dashboard.'], ['iim', 'IIM Jobs', 'rgba(128, 0, 0, 0.15)', 'rgba(128, 0, 0, 0.08)', 'iim-jobs.png', 'Connect to the IIM Alumni portal to directly source premium campus placements and manage your recruitment pipeline.']];
+  var linked = {};
+  function draw() {
+    U.$('#cards').innerHTML = P.map(function (p) { return '<div class="col-12 col-md-6 col-lg-4"><div style="position:relative;background:#ffffff;border-radius:16px;padding:24px;height:100%;display:flex;flex-direction:column;border:1px solid #f0f0f0;box-shadow:0px 4px 20px rgba(0,0,0,0.04);overflow:hidden"><div style="position:absolute;bottom:0;left:0;right:0;height:120px;pointer-events:none;z-index:0"><svg viewBox="0 0 1440 320" preserveAspectRatio="none" style="width:100%;height:100%"><path fill="' + p[2] + '" fill-opacity="1" d="M0,288L48,272C96,256,192,224,288,213.3C384,203,480,213,576,234.7C672,256,768,288,864,288C960,288,1056,256,1152,229.3C1248,203,1344,181,1392,170.7L1440,160L1440,320L0,320Z"></path></svg></div><div style="position:relative;z-index:1;flex-grow:1"><div class="d-flex align-items-center mb-4 gap-3"><div style="background:' + p[3] + ';border-radius:12px;padding:12px;display:flex;align-items:center;justify-content:center;width:70px;height:70px"><img src="assets/app/img/' + p[4] + '" alt="' + p[1] + '" style="width:50px;height:50px;object-fit:contain"></div><h5 class="m-0 fw-bold" style="color:#2d3748;font-size:1.25rem">' + p[1] + '</h5></div><p style="color:#4a5568;font-size:0.95rem;line-height:1.5">' + p[5] + '</p></div><div class="d-flex justify-content-end mt-4" style="position:relative;z-index:1">' + (linked[p[0]] ? '<button type="button" class="fw-semibold px-4 py-2 btn btn-light" style="border-radius:8px;color:#fff;background:#07af02ff;border:none" disabled><i class="pi pi-link me-2"></i>Linked</button>' : '<button type="button" class="fw-semibold px-4 py-2 btn btn-primary" style="border-radius:8px;background-color:var(--primary-color,#008080);border:none" data-act="' + p[0] + '">Activate</button>') + '</div></div></div>'; }).join('');
+  }
+  var active = null;
+  var m = U.modal({ id: 'tokModal', backdrop: 'static', title: 'Activate Integration', body: '<form id="tokForm" novalidate><div class="mb-4">' + U.f.input('Integration Token', 'token', { required: true, placeholder: 'Enter your activation token' }) + '<small class="text-muted mt-2 d-block">Please provide the secure integration token generated from the external platform to link your account.</small></div><div class="d-flex justify-content-end gap-3 mt-4"><button type="button" class="btn btn-outline-secondary" data-close>Cancel</button><button type="submit" class="btn btn-primary">Submit</button></div></form>' });
+  U.$('#cards').addEventListener('click', function (e) { var b = e.target.closest('[data-act]'); if (b) { active = b.getAttribute('data-act'); U.$('#token').value = ''; m.open(); } });
+  U.$('#tokForm').addEventListener('submit', function (e) { e.preventDefault(); if (!U.validate(this)) return; linked[active] = true; m.close(); draw(); U.toast('success', 'Integration activated successfully'); });
+  draw();
+  U.init();
+};
+</script>
+</body>
+</html>

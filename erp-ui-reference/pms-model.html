@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Model Configuration – Novanta (UI reference)</title>
+<link rel="icon" href="assets/app/img/favicon.png">
+<!-- same order as dist/index.html of the app: vendor, prime-vendor, bootstrap-vendor, app css -->
+<!-- PrimeReact injects its core component CSS at runtime (inside @layer primereact); static copy of it: -->
+<link rel="stylesheet" href="assets/app/primereact-core.css">
+<link rel="stylesheet" href="assets/app/vendor.css">
+<link rel="stylesheet" href="assets/app/prime-vendor.css">
+<link rel="stylesheet" href="assets/app/bootstrap-vendor.css">
+<link rel="stylesheet" href="assets/app/index.css">
+<link rel="stylesheet" href="assets/app/app-delta.css">
+<link rel="stylesheet" href="assets/css/ref.css">
+</head>
+<body>
+<div id="page">
+<div class="calendar-master container-fluid px-0">
+  <div id="hdr"></div>
+  <div class="costcenter-grid mb-4"><div id="grid"></div></div>
+</div>
+</div>
+<script src="assets/js/icons.js"></script>
+<script src="assets/js/menus.js"></script>
+<script src="assets/js/pages.js"></script>
+<script src="assets/js/mock-data.js"></script>
+<script src="assets/js/ui.js"></script>
+<script>
+window.__refInit = function () {
+  var U = UI, M = MOCK;
+  U.shell({ module: 'pms', link: '/config/pms-model-list' });
+  U.$('#hdr').outerHTML = U.titleRow('Model Configuration', ['Configuration', 'Model Configuration']);
+  var rows = M.models.map(function (x, i) { return { id: i + 1, performancePeriodConfigName: M.periods[i % 3].periodName, modelName: x.modelName, isWeightageApplicable: x.weightage ? 'Yes' : 'No', weightageTypeName: ['Goal Weightage', 'Competency Weightage', 'Overall Weightage'][i % 3] }; });
+  var t = U.table(U.$('#grid'), {
+    header: U.listHeader('<button type="button" class="btn button-primary" id="btnNew"><i class="bi bi-plus"></i> New Model Configuration</button>'),
+    rows: rows,
+    columns: [
+      { field: 'performancePeriodConfigName', header: 'Performance Period' }, { field: 'modelName', header: 'Model Name' }, { field: 'isWeightageApplicable', header: 'Weightage Applicable' }, { field: 'weightageTypeName', header: 'Weightage Type' },
+      { header: 'Actions', filter: false, sortable: false, body: function () { return U.actions(); } }
+    ],
+    onAction: function (a, row) {
+      if (a === 'delete') U.confirm({ header: 'Confirm Deletion', message: 'Are you sure you want to delete <b>"' + row.modelName + '"</b>?', accept: function () { rows.splice(rows.indexOf(row), 1); t.setRows(rows); U.toast('success', 'Model configuration deleted successfully'); } });
+      else open(row);
+    }
+  });
+  var m = U.modal({ id: 'mdModal', backdrop: 'static', title: 'New Model Configuration', body: '<form id="mdForm" novalidate><div class="mb-3 row"><div class="col-md-6">' + U.f.select('Performance Period', 'performancePeriodConfigId', M.periods.map(function (p) { return p.periodName; }), { required: true, placeholder: 'Select Performance Period' }) + '</div><div class="col-md-6">' + U.f.select('PMS Model', 'modelId', M.models.map(function (p) { return p.modelName; }), { required: true, placeholder: 'Select PMS Model' }) + '</div></div><div class="row"><div class="col-md-6">' + U.f.toggle('Is Weightage Applicable?', 'isWeightageApplicable', false, 'Yes', 'No') + '</div><div class="col-md-6" id="wt" style="display:none">' + U.f.select('Weightage Type', 'weightageTypeId', ['Goal Weightage', 'Competency Weightage', 'Overall Weightage'], { required: true, placeholder: 'Select Weightage Type' }) + '</div></div>' + U.f.buttons('Clear', 'Save') + '</form>' });
+  function open(row) { m.title(row ? 'Edit Model Configuration' : 'New Model Configuration'); U.$('#mdForm').reset(); m.open(); }
+  U.$('#btnNew').onclick = function () { open(); };
+  U.$('#isWeightageApplicable').addEventListener('change', function () { U.$('#wt').style.display = this.checked ? '' : 'none'; if (!this.checked) U.$('#weightageTypeId').required = false; else { U.$('#weightageTypeId').required = true; } });
+  U.$('#mdForm').addEventListener('submit', function (e) { e.preventDefault(); if (!U.validate(this)) return; m.close(); U.toast('success', 'Model configuration saved successfully'); });
+  U.$('#mdForm [data-act=secondary]').onclick = function () { U.$('#mdForm').reset(); };
+  U.init();
+};
+</script>
+</body>
+</html>

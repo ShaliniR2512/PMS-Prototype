@@ -1,0 +1,5 @@
+/* Rules that exist in the CURRENT admin-web/src scss but are not yet in the last dist build
+   (dist/assets/index-Dvl13fAS.css). Found by compiling src/assets/styles/*.scss and diffing against dist.
+   Loaded after index.css. Delete this file once the app CSS is refreshed from a new build. */
+.sticky-header.sticky-top { position: sticky; top: 0; z-index: 1020; }
+.p-overlaypanel.copy-from-policy-overlay { z-index: 10060 !important; }

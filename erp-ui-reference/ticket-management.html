@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ticket Management – Novanta (UI reference)</title>
+<link rel="icon" href="assets/app/img/favicon.png">
+<!-- same order as dist/index.html of the app: vendor, prime-vendor, bootstrap-vendor, app css -->
+<!-- PrimeReact injects its core component CSS at runtime (inside @layer primereact); static copy of it: -->
+<link rel="stylesheet" href="assets/app/primereact-core.css">
+<link rel="stylesheet" href="assets/app/vendor.css">
+<link rel="stylesheet" href="assets/app/prime-vendor.css">
+<link rel="stylesheet" href="assets/app/bootstrap-vendor.css">
+<link rel="stylesheet" href="assets/app/index.css">
+<link rel="stylesheet" href="assets/app/app-delta.css">
+<link rel="stylesheet" href="assets/css/ref.css">
+</head>
+<body>
+<div id="page">
+<div id="dash"></div><script src="assets/js/dashboard.js"></script>
+</div>
+<script src="assets/js/icons.js"></script>
+<script src="assets/js/menus.js"></script>
+<script src="assets/js/pages.js"></script>
+<script src="assets/js/mock-data.js"></script>
+<script src="assets/js/ui.js"></script>
+<script>
+window.__refInit = function () {
+  var U = UI, M = MOCK;
+  U.shell({ module: 'ee', link: '/asset-management/asset/request/dashboard' });
+  REF_DASH({ themes: ['Grievance Dashboard','Corporate Teal'], viewLabel: 'View Tickets', viewLink: '/ee/grievance-redressal/employee-grievance-master', filters: [['Category','Dropdown'],['Department','Dropdown'],['Raised Date','Date']], kpis: M.kpis.ee.map(function (k) { return [k[0], k[1]]; }), charts: [{title:'Tickets by Category',type:'bar',labels:M.grievanceCategories.slice(0,5).map(function(c){return c.categoryName;}),series:[{name:'Tickets',data:[18,12,9,7,5]}]},{title:'Tickets by Status',type:'donut',items:[{label:'Open',value:24},{label:'In Progress',value:18},{label:'Resolved',value:46},{label:'Closed',value:12}]},{title:'Tickets Trend',type:'line',labels:['Jul','Aug','Sep','Oct','Nov','Dec'],series:[{name:'Raised',data:[20,34,28,45,40,52]},{name:'Resolved',data:[18,30,27,40,38,47]}]},{title:'Raised vs Resolved',type:'bar',labels:['Payroll','IT','Admin','Leave'],series:[{name:'Raised',data:[30,22,40,15]},{name:'Resolved',data:[26,20,31,12]}]}] });
+  U.init();
+};
+</script>
+</body>
+</html>
