@@ -11,7 +11,7 @@ import { launchPhase } from './workflow'
 import { defaultPermissions } from './admin'
 import { seedPart2 } from './seedReview'
 
-export const SCHEMA_VERSION = 3
+export const SCHEMA_VERSION = 4
 const T0 = '2026-12-01T09:30:00.000Z'
 
 /* ---------------- Employees (mock Core HR) ---------------- */
@@ -173,8 +173,8 @@ const letters = {
 /* ---------------- Admin configuration defaults (BRD "Admin Configuration") ---------------- */
 export const defaultConfig = (): AdminConfig => ({
   goalRules: {
-    minGoals: 3, maxGoals: 8, weightageEnabled: true, totalWeight: 100, minWeight: 10, maxWeight: 30, kpisPerGoal: 1,
-    targetMandatory: true, thresholdStretch: false, categoryWeightLimits: false,
+    minGoals: 3, maxGoals: 8, weightageEnabled: true, totalWeight: 100, minWeight: 10, maxWeight: 30,
+    targetMandatory: true, allowCascading: false, maxSubGoals: 3, categoryWeightLimits: false,
     allowedSources: { library: true, custom: true, copy: true, shared: true, suggested: true },
     libraryEditable: ['title', 'description', 'target'], copyWeightHandling: 'RESET', alignment: 'OPTIONAL', visibility: 'CHAIN',
   },

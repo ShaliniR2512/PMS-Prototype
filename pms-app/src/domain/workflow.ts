@@ -4,7 +4,7 @@
    Mirrors BRD sheets "Process Flow" and "Statuses & Notifications".
    ===================================================================== */
 import type {
-  Cycle, Db, Employee, Goal, GoalSheet, GoalTemplate, ID, LockableField, PhaseKey, SheetStatus, Suggestion,
+  Cycle, Db, Employee, Goal, GoalSheet, GoalTemplate, ID, LockableField, PhaseKey, SheetStatus, SubGoal, Suggestion,
 } from './types'
 import { lookups, validateGoal, validateSheet, canDelete, type SheetIssue } from './rules'
 import { fill, toISO, uid } from './utils'
@@ -256,7 +256,8 @@ export function updateGoal(db: Db, goalId: ID, patch: Partial<Goal>, by: ID, asM
     const changes = [...(g.changes ?? [])]
     ;(Object.keys(patch) as (keyof Goal)[]).forEach((k) => {
       if (['review', 'changes', 'needsConfirmation'].includes(k)) return
-      const from = String(g[k] ?? ''), to = String(patch[k] ?? '')
+      const str = (v: unknown) => (k === 'subGoals' ? ((v as SubGoal[] | undefined) ?? []).map((x) => x.title).join('; ') : String(v ?? ''))
+      const from = str(g[k]), to = str(patch[k])
       if (from === to) return
       const ex = changes.find((x) => x.field === k)
       if (ex) ex.to = to
@@ -533,6 +534,8 @@ export function copyGoals(db: Db, goalIds: ID[], targetSheetId: ID, by: ID): Res
       target: g.target, weight: c.rules.copyWeightHandling === 'KEEP' ? g.weight : 0,
       startDate: c.startDate, endDate: c.endDate, source: 'COPIED',
       sourceLabel: `Copied from ${fromCycle?.reviewPeriod ?? 'previous year'}`, mandatory: false,
+      // sub-goals come along only if this cycle allows them; due dates belong to the old year
+      subGoals: c.rules.allowCascading && g.subGoals?.length ? g.subGoals.slice(0, c.rules.maxSubGoals).map((x) => ({ id: uid('sg'), title: x.title, target: x.target })) : undefined,
       needsConfirmation: true, createdOn: nowISO(db),
     })
   })

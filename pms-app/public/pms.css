@@ -161,6 +161,13 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .pms-mini-tag--ok { background: #ECFDF3; color: #027A48; }
 .pms-mini-tag--danger { background: #FEF3F2; color: #B42318; }
 .pms-mini-tag--info { background: #EFF8FF; color: #175CD3; }
+.pms-subgoals { margin-top: 8px; padding: 8px 12px; border-left: 3px solid var(--pms-primary); background: #F9FAFB; border-radius: 0 8px 8px 0; font-size: 13px; }
+.pms-subgoals.is-changed { background: #EFF8FF; outline: 1px dashed #84CAFF; }
+.pms-subgoals > .pms-subgoals__h { font-size: 11px; color: var(--pms-muted); text-transform: uppercase; letter-spacing: .3px; font-weight: 600; }
+.pms-subgoals > ol { margin: 4px 0 0; padding-left: 18px; color: #475467; }
+.pms-subgoals > ol > li > b { color: #1D2939; font-weight: 600; }
+.pms-subgoal-row { margin-bottom: 6px; }
+.pms-subgoal-row > .pms-subgoal-row__del { display: flex; align-items: center; padding-top: 22px; }
 .pms-changes { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; font-size: 12.5px; color: #175CD3; background: #EFF8FF; padding: 6px 10px; border-radius: 8px; }
 .pms-changes s { color: #98A2B3; }
 .pms-comment-chip { display: flex; gap: 10px; margin-top: 10px; background: #FEF3F2; border: 1px solid #FECDCA; border-radius: 10px; padding: 8px 12px; font-size: 13px; color: #7A271A; }

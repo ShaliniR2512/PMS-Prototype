@@ -134,9 +134,11 @@ export interface GoalRules {
   totalWeight: number
   minWeight: number
   maxWeight: number
-  kpisPerGoal: number
   targetMandatory: boolean
-  thresholdStretch: boolean
+  /** goal cascading: employees may break each goal into sub-goals */
+  allowCascading: boolean
+  /** most sub-goals one goal may have (1 or more) */
+  maxSubGoals: number
   categoryWeightLimits: boolean
   allowedSources: { library: boolean; custom: boolean; copy: boolean; shared: boolean; suggested: boolean }
   /** fields an employee may edit on a library goal */
@@ -411,6 +413,14 @@ export interface GoalSheet {
 
 export interface FieldChange { field: string; from: string; to: string }
 
+/** A step under a goal (goal cascading). Sub-goals carry no weight or rating of their own. */
+export interface SubGoal {
+  id: ID
+  title: string
+  target?: string
+  dueDate?: ISODate
+}
+
 export interface Goal {
   id: ID
   sheetId: ID
@@ -439,6 +449,7 @@ export interface Goal {
   /** weight / target confirmation pending (copied, multi-added from library) */
   needsConfirmation?: boolean
   notes?: string
+  subGoals?: SubGoal[]
   review?: { decision: 'OK' | 'REVISE' | null; comment?: string; reply?: string }
   changes?: FieldChange[]
   createdOn: ISODateTime

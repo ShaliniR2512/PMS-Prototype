@@ -5,23 +5,40 @@
    - Cross-tab sync: other tabs rehydrate on the browser "storage" event,
      so ERP in one tab and ESS in another stay in step.
    - Schema version: on an incompatible change, bump SCHEMA_VERSION and
-     the store is re-seeded (prototype policy).
+     the store is re-seeded (prototype policy), unless upgradeDb below
+     knows how to bring the older version forward.
    ===================================================================== */
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import { produce } from 'immer'
-import type { Db } from '../domain/types'
+import type { Db, GoalRules } from '../domain/types'
 import { buildSeed, SCHEMA_VERSION } from '../domain/seed'
 import type { Result } from '../domain/workflow'
 
 export const DB_KEY = 'pms-db'
+
+/** v3 → v4: goal cascading settings added; KPIs-per-goal and threshold/stretch settings removed. */
+function upgradeDb(data: Db, version: number): Db | null {
+  if (version !== 3) return null
+  const fix = (r: GoalRules) => {
+    const old = r as GoalRules & { kpisPerGoal?: number; thresholdStretch?: boolean }
+    delete old.kpisPerGoal
+    delete old.thresholdStretch
+    r.allowCascading ??= false
+    r.maxSubGoals ??= 3
+  }
+  fix(data.config.goalRules)
+  data.cycles.forEach((c) => fix(c.rules))
+  data.schemaVersion = SCHEMA_VERSION
+  return data
+}
 
 export const useDb = create<Db>()(
   persist(() => buildSeed(), {
     name: DB_KEY,
     version: SCHEMA_VERSION,
     storage: createJSONStorage(() => localStorage),
-    migrate: (persisted, version) => (version === SCHEMA_VERSION ? (persisted as Db) : buildSeed()),
+    migrate: (persisted, version) => (version === SCHEMA_VERSION ? (persisted as Db) : upgradeDb(persisted as Db, version) ?? buildSeed()),
   }),
 )
 
@@ -58,8 +75,9 @@ export function exportDb() {
 export function importDb(json: string) {
   const data = JSON.parse(json) as Db
   if (!data || !Array.isArray(data.employees) || !Array.isArray(data.cycles)) throw new Error('Not a PMS prototype export file.')
-  if (data.schemaVersion !== SCHEMA_VERSION) throw new Error(`Export is schema v${data.schemaVersion}; this build expects v${SCHEMA_VERSION}.`)
-  useDb.setState(data, true)
+  const db = data.schemaVersion === SCHEMA_VERSION ? data : upgradeDb(data, data.schemaVersion)
+  if (!db) throw new Error(`Export is schema v${data.schemaVersion}; this build expects v${SCHEMA_VERSION}.`)
+  useDb.setState(db, true)
 }
 
 /* ---- cross-tab sync ---- */

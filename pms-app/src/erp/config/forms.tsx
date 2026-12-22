@@ -76,15 +76,17 @@ export function GoalRulesForm({ value: r, onChange, disabled, errors = {} }: { v
             </Setting>
           </>
         )}
-        <Setting label="KPIs per goal" desc="One KPI per goal keeps year-end achievement automatic (BRD)." isDefault={r.kpisPerGoal === d.kpisPerGoal}>
-          <div className="pms-erp-num"><NumberInput value={r.kpisPerGoal} min={1} max={1} disabled onChange={() => undefined} /></div>
-        </Setting>
         <Setting label="Target value mandatory" isDefault={r.targetMandatory === d.targetMandatory}>
           <Switch label="Target value mandatory" value={r.targetMandatory} disabled={disabled} onChange={(v) => set({ targetMandatory: v })} />
         </Setting>
-        <Setting label="Threshold & stretch targets" desc="Adds optional minimum and stretch values to each goal." isDefault={r.thresholdStretch === d.thresholdStretch}>
-          <Switch label="Threshold & stretch" value={r.thresholdStretch} disabled={disabled} onChange={(v) => set({ thresholdStretch: v })} />
+        <Setting label="Allow goal cascading" desc="Employees can break each goal into sub-goals. Sub-goals carry no weight or rating of their own." isDefault={r.allowCascading === d.allowCascading}>
+          <Switch label="Allow goal cascading" value={r.allowCascading} disabled={disabled} onChange={(v) => set({ allowCascading: v })} />
         </Setting>
+        {r.allowCascading && (
+          <Setting label="Maximum sub-goals per goal" desc="How many sub-goals one goal may have (at least 1)." isDefault={r.maxSubGoals === d.maxSubGoals} error={errors.subGoals}>
+            <div className="pms-erp-num"><NumberInput value={r.maxSubGoals} min={1} max={10} disabled={disabled} onChange={(v) => set({ maxSubGoals: v ?? 1 })} /></div>
+          </Setting>
+        )}
         <Setting label="Category weight limits" desc="Enforce min / max weight per category from the Goal Category master." isDefault={r.categoryWeightLimits === d.categoryWeightLimits}>
           <Switch label="Category weight limits" value={r.categoryWeightLimits} disabled={disabled} onChange={(v) => set({ categoryWeightLimits: v })} />
         </Setting>

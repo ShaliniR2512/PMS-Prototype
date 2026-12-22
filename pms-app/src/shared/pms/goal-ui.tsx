@@ -8,9 +8,9 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Sidebar } from 'primereact/sidebar'
 import { InputNumber } from 'primereact/inputnumber'
 import { Slider } from 'primereact/slider'
-import type { Cycle, Db, Goal, GoalCategory, LockableField, TargetDirection, Uom } from '../../domain/types'
+import type { Cycle, Db, Goal, GoalCategory, LockableField, SubGoal, TargetDirection, Uom } from '../../domain/types'
 import { validateGoal, lookups, canEditField, type GoalErrors } from '../../domain/rules'
-import { fmtDate, sum } from '../../domain/utils'
+import { fmtDate, sum, uid } from '../../domain/utils'
 import { DateField, SelectField, TextAreaField, TextField, Info } from '../components/Fields'
 
 /* ---------- formatting ---------- */
@@ -29,7 +29,7 @@ export function formatValue(v: string | undefined, uom?: Uom) {
 
 const FIELD_LABEL: Record<string, string> = {
   title: 'Title', description: 'Description', categoryId: 'Category', kpi: 'KPI', uomId: 'Unit', directionId: 'Direction',
-  target: 'Target', weight: 'Weight', baseline: 'Baseline', startDate: 'Start date', endDate: 'End date', threshold: 'Threshold', stretch: 'Stretch',
+  target: 'Target', weight: 'Weight', baseline: 'Baseline', startDate: 'Start date', endDate: 'End date', threshold: 'Threshold', stretch: 'Stretch', subGoals: 'Sub-goals',
 }
 
 export const SOURCE_TAG: Record<Goal['source'], { label: string; icon: string; cls: string }> = {
@@ -136,6 +136,21 @@ export function GoalCard(p: CardProps) {
           </div>
         )}
       </div>
+
+      {!!g.subGoals?.length && (
+        <div className={`pms-subgoals ${changed('subGoals') ? 'is-changed' : ''}`}>
+          <span className="pms-subgoals__h"><i className="pi pi-sitemap" /> Sub-goals ({g.subGoals.length})</span>
+          <ol>
+            {g.subGoals.map((sg) => (
+              <li key={sg.id}>
+                <b>{sg.title}</b>
+                {sg.target && <span> · Target {sg.target}</span>}
+                {sg.dueDate && <span> · Due {fmtDate(sg.dueDate)}</span>}
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
 
       {p.showChanges && !!g.changes?.length && (
         <div className="pms-changes">
@@ -253,6 +268,12 @@ export function GoalFormDrawer(p: FormProps) {
     return n
   })
 
+  const subs = g.subGoals ?? []
+  const setSubs = (list: SubGoal[]) => set('subGoals', list.length ? list : undefined)
+  const setSub = (i: number, patch: Partial<SubGoal>) => setSubs(subs.map((x, j) => (j === i ? { ...x, ...patch } : x)))
+  // shown when the cycle allows cascading, or to let existing sub-goals be tidied after it was turned off
+  const showSubs = rules.allowCascading || subs.length > 0
+
   const others = sum(p.otherGoals.filter((o) => o.id !== g.id).map((o) => o.weight))
   const remaining = rules.totalWeight - others - (Number(g.weight) || 0)
 
@@ -327,12 +348,6 @@ export function GoalFormDrawer(p: FormProps) {
               <TargetInput label="Target" required={rules.targetMandatory} uom={uom} value={g.target} onChange={(v) => set('target', v)} error={errors.target} locked={lockedF('target')}
                 info="The value you commit to. Achievement % at year-end is calculated from this." />
             </div>
-            {rules.thresholdStretch && (
-              <>
-                <div className="col-md-6"><TargetInput label="Threshold (minimum)" uom={uom} value={g.threshold} onChange={(v) => set('threshold', v)} error={errors.threshold} /></div>
-                <div className="col-md-6"><TargetInput label="Stretch" uom={uom} value={g.stretch} onChange={(v) => set('stretch', v)} error={errors.stretch} /></div>
-              </>
-            )}
           </div>
         </section>
 
@@ -360,8 +375,28 @@ export function GoalFormDrawer(p: FormProps) {
           </div>
         </section>
 
+        {showSubs && (
+          <section>
+            <h6 className="pms-form__h"><span>4</span> Sub-goals <small>{rules.allowCascading ? `optional · up to ${rules.maxSubGoals} per goal` : 'cascading is turned off for this cycle: existing sub-goals can be edited or removed'}</small></h6>
+            {subs.map((sg, i) => (
+              <div key={sg.id} className="row g-2 pms-subgoal-row">
+                <div className="col-md-5"><TextField label={`Sub-goal ${i + 1}`} required value={sg.title} maxLength={120} placeholder="e.g. Automate bank reconciliation" onChange={(v) => setSub(i, { title: v })} /></div>
+                <div className="col-md-3"><TextField label="Target" value={sg.target} placeholder="Optional" onChange={(v) => setSub(i, { target: v || undefined })} /></div>
+                <div className="col-md-3"><DateField label="Due date" value={sg.dueDate} min={g.startDate ?? p.cycle.startDate} max={g.endDate ?? p.cycle.endDate} onChange={(v) => setSub(i, { dueDate: v || undefined })} /></div>
+                <div className="col-md-1 pms-subgoal-row__del">
+                  <button type="button" className="ws-action-btn ws-action-btn-reject" title="Remove sub-goal" onClick={() => setSubs(subs.filter((_, j) => j !== i))}><i className="pi pi-trash" /></button>
+                </div>
+              </div>
+            ))}
+            {errors.subGoals && <small className="p-error d-block mb-2">{errors.subGoals}</small>}
+            {rules.allowCascading && (subs.length < rules.maxSubGoals
+              ? <button type="button" className="btn-outline-secondary px-3" onClick={() => setSubs([...subs, { id: uid('sg'), title: '' }])}><i className="pi pi-plus" /> Add sub-goal</button>
+              : <small className="pms-hint">Maximum of {rules.maxSubGoals} sub-goal(s) reached.</small>)}
+          </section>
+        )}
+
         <section>
-          <h6 className="pms-form__h"><span>4</span> Notes</h6>
+          <h6 className="pms-form__h"><span>{showSubs ? 5 : 4}</span> Notes</h6>
           <TextAreaField label="Comments" value={g.notes} onChange={(v) => set('notes', v)} placeholder="Anything your manager should know (optional)" rows={2} />
         </section>
       </div>

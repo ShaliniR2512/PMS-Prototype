@@ -57,10 +57,6 @@ export function validateGoal(g: Partial<Goal>, cycle: Cycle, lk: Lookups): GoalE
   if (r.targetMandatory && !String(g.target ?? '').trim()) e.target = 'Add a KPI and target value to this goal.'
   const tf = targetFormatError(uom, g.target)
   if (tf) e.target = tf
-  if (r.thresholdStretch) {
-    const te = targetFormatError(uom, g.threshold, 'Threshold'); if (te) e.threshold = te
-    const se = targetFormatError(uom, g.stretch, 'Stretch'); if (se) e.stretch = se
-  }
   const be = targetFormatError(uom, g.baseline, 'Baseline'); if (be) e.baseline = be
   if (r.weightageEnabled) {
     const w = Number(g.weight)
@@ -71,6 +67,11 @@ export function validateGoal(g: Partial<Goal>, cycle: Cycle, lk: Lookups): GoalE
     e.startDate = `Dates must fall within ${cycle.startDate.split('-').reverse().join('/')} - ${cycle.endDate.split('-').reverse().join('/')}.`
   else if (g.endDate < g.startDate) e.endDate = 'End date must be after start date.'
   if (r.alignment === 'MANDATORY' && !g.alignedToGoalId) e.alignedToGoalId = 'Align this goal to a parent goal.'
+  const subs = g.subGoals ?? []
+  if (r.allowCascading && subs.length > r.maxSubGoals) e.subGoals = `A goal can have at most ${r.maxSubGoals} sub-goal(s).`
+  else if (subs.some((x) => !x.title.trim())) e.subGoals = 'Give every sub-goal a title.'
+  else if (g.startDate && g.endDate && subs.some((x) => x.dueDate && (x.dueDate < g.startDate! || x.dueDate > g.endDate!)))
+    e.subGoals = 'Sub-goal due dates must fall within the goal\'s start and end dates.'
   return e
 }
 

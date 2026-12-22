@@ -451,6 +451,7 @@ export function ruleErrors(c: Cycle): FieldErrors {
     if (r.minWeight * r.minGoals > r.totalWeight) e.weight = `${r.minGoals} goals of at least ${r.minWeight}% already exceed ${r.totalWeight}%.`
   }
   if (!Object.values(r.allowedSources).some(Boolean)) e.sources = 'Allow at least one goal source.'
+  if (r.allowCascading && !(r.maxSubGoals >= 1)) e.subGoals = 'Allow at least 1 sub-goal per goal.'
   return e
 }
 
