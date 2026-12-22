@@ -112,7 +112,8 @@ export function employeeWindowOpen(db: Db, cycle: Cycle) {
 export const sheetEditable = (s: GoalSheet) => ['NOT_STARTED', 'DRAFT', 'SENT_BACK', 'CHANGE_REQUESTED'].includes(s.status)
 
 /* ---------------- eligibility & launch ---------------- */
-export function isEligible(e: Employee, c: Cycle) {
+/** Eligible by the criteria alone (ignores the specific include and exclude lists). */
+export function meetsEligibilityCriteria(e: Employee, c: Cycle) {
   const el = c.eligibility
   const inList = (list: string[], v: string) => list.length === 0 || list.includes(v)
   if (!inList(el.legalEntities, e.legalEntity)) return false
@@ -123,8 +124,14 @@ export function isEligible(e: Employee, c: Cycle) {
   if (!inList(el.employeeTypes, e.employeeType)) return false
   if (el.dojCutoff && e.doj > el.dojCutoff) return false
   if (el.excludeOnNotice && e.onNotice) return false
-  if (el.excludedIds.includes(e.id)) return false
   return true
+}
+/** Specific exclusion wins, then specific inclusion, then the criteria. */
+export function isEligible(e: Employee, c: Cycle) {
+  const el = c.eligibility
+  if (el.excludedIds.includes(e.id)) return false
+  if (el.includedIds?.includes(e.id)) return true
+  return meetsEligibilityCriteria(e, c)
 }
 export const eligibleEmployees = (db: Db, c: Cycle) => db.employees.filter((e) => isEligible(e, c))
 

@@ -2,13 +2,13 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { run } from '../../store/db'
-import { archiveCycle, copyCycle, deleteCycle, newCycleDraft, PHASE_LABEL, saveCycle } from '../../domain/admin'
-import type { Cycle, PhaseKey, PhaseStatus } from '../../domain/types'
+import { archiveCycle, copyCycle, deleteCycle, newCycleDraft, PERIOD_OPTIONS, periodLabel, PHASE_LABEL, saveCycle, yearPeriodDates } from '../../domain/admin'
+import type { Cycle, ISODate, PeriodType, PhaseKey, PhaseStatus } from '../../domain/types'
 import { eligibleEmployees } from '../../domain/workflow'
 import { fmtDate } from '../../domain/utils'
 import { confirmDialog, toast } from '../../shared/components/feedback'
 import { useErp, NO_PERM } from '../useErp'
-import { Badge, Empty, ErpModal, FormButtons, Grid, Guide, IconBtn, NumberInput, PageHeader, PrimaryBtn, Radios, RowActions, Select, TextInput, Toggle, type BadgeKind, type Col } from '../ui/kit'
+import { Badge, DateInput, Empty, ErpModal, FormButtons, Grid, Guide, IconBtn, PageHeader, PrimaryBtn, Radios, RowActions, Select, TextInput, Toggle, type BadgeKind, type Col } from '../ui/kit'
 
 export const CYCLE_BADGE: Record<Cycle['status'], [string, BadgeKind]> = {
   DRAFT: ['Draft', 'draft'], ACTIVE: ['Active', 'approved'], CLOSED: ['Closed', 'completed'], ARCHIVED: ['Archived', 'resigned'],
@@ -30,7 +30,7 @@ export function PhaseBadges({ c }: { c: Cycle }) {
 export function CyclesPage() {
   const { db, me, can } = useErp()
   const nav = useNavigate()
-  const [create, setCreate] = useState<{ name: string; periodType: 'FY' | 'CY'; startYear: number; copy: boolean; copyFromId: string } | null>(null)
+  const [create, setCreate] = useState<{ name: string; periodType: PeriodType; year: number; startDate: ISODate; endDate: ISODate; copy: boolean; copyFromId: string } | null>(null)
   const rows = useMemo(() => [...db.cycles].sort((a, b) => b.startDate.localeCompare(a.startDate)).map((c) => {
     const sheets = db.sheets.filter((s) => s.cycleId === c.id)
     const done = sheets.filter((s) => ['APPROVED', 'APPROVED_EDITED'].includes(s.status)).length
@@ -44,10 +44,24 @@ export function CyclesPage() {
 
   const openCreate = () => {
     const y = latest ? Number(latest.startDate.slice(0, 4)) + 1 : new Date().getFullYear()
-    setCreate({ name: '', periodType: latest?.periodType ?? 'FY', startYear: y, copy: !!latest, copyFromId: latest?.id ?? '' })
+    const periodType: PeriodType = latest?.periodType ?? 'FY'
+    const dates = yearPeriodDates(periodType === 'CUSTOM' ? 'FY' : periodType, y)
+    setCreate({ name: '', periodType, year: y, ...dates, copy: !!latest, copyFromId: latest?.id ?? '' })
   }
+  /** FY and CY fill fixed dates; Custom keeps the current dates for the admin to edit. */
+  const changePeriod = (periodType: PeriodType) => {
+    if (!create) return
+    setCreate({ ...create, periodType, ...(periodType === 'CUSTOM' ? {} : yearPeriodDates(periodType, create.year)) })
+  }
+  const custom = create?.periodType === 'CUSTOM'
+  const dateErr = !create ? {} : {
+    start: !create.startDate ? 'Start date is required.' : undefined,
+    end: !create.endDate ? 'End date is required.' : create.startDate && create.endDate <= create.startDate ? 'End date must be after the start date.' : undefined,
+  }
+  const createBlocked = !!(dateErr.start || dateErr.end)
   const doCreate = () => {
-    const draft = newCycleDraft(db, { name: create!.name, periodType: create!.periodType, startYear: create!.startYear, copyFromId: create!.copy ? create!.copyFromId : null })
+    if (createBlocked) return
+    const draft = newCycleDraft(db, { name: create!.name, periodType: create!.periodType, startDate: create!.startDate, endDate: create!.endDate, copyFromId: create!.copy ? create!.copyFromId : null })
     const r = run((d) => saveCycle(d, draft, me.id))
     toast.result(r)
     if (r.ok) { setCreate(null); nav(`/erp/cycles/${r.id}`) }
@@ -96,13 +110,15 @@ export function CyclesPage() {
       )}
 
       <ErpModal open={!!create} onClose={() => setCreate(null)} title="Create Performance Cycle"
-        footer={<FormButtons secondary="Cancel" onSecondary={() => setCreate(null)} primary="Create & continue" onPrimary={doCreate} />}>
+        footer={<FormButtons secondary="Cancel" onSecondary={() => setCreate(null)} primary="Create & continue" onPrimary={doCreate} disabled={createBlocked} />}>
         {create && (
           <div className="row g-3">
-            <div className="col-12"><Radios label="Review period" value={create.periodType} onChange={(v) => setCreate({ ...create, periodType: v })} options={[{ value: 'FY', label: 'Financial year (Apr-Mar)' }, { value: 'CY', label: 'Calendar year (Jan-Dec)' }]} /></div>
-            <div className="col-md-5"><NumberInput label="Start year" required value={create.startYear} min={2020} max={2040} onChange={(v) => setCreate({ ...create, startYear: v ?? create.startYear })}
-              hint={create.periodType === 'FY' ? `01/04/${create.startYear} - 31/03/${create.startYear + 1}` : `01/01/${create.startYear} - 31/12/${create.startYear}`} /></div>
-            <div className="col-md-7"><TextInput label="Cycle name" value={create.name} placeholder={`Performance Cycle ${create.periodType === 'FY' ? `FY ${create.startYear}-${String(create.startYear + 1).slice(2)}` : `CY ${create.startYear}`}`} hint="Leave blank to use the suggested name." onChange={(v) => setCreate({ ...create, name: v })} /></div>
+            <div className="col-12"><Radios label="Review period" value={create.periodType} onChange={changePeriod} options={PERIOD_OPTIONS} /></div>
+            <div className="col-md-6"><DateInput label="Start date" required value={create.startDate} disabled={!custom} error={custom ? dateErr.start : undefined}
+              onChange={(v) => setCreate({ ...create, startDate: v ?? '' })} hint={custom ? undefined : 'Set by the review period.'} /></div>
+            <div className="col-md-6"><DateInput label="End date" required value={create.endDate} disabled={!custom} min={create.startDate || null} error={custom ? dateErr.end : undefined}
+              onChange={(v) => setCreate({ ...create, endDate: v ?? '' })} hint={custom ? undefined : 'Set by the review period.'} /></div>
+            <div className="col-md-12"><TextInput label="Cycle name" value={create.name} placeholder={`Performance Cycle ${createBlocked ? '' : periodLabel(create.periodType, create.startDate, create.endDate)}`.trim()} hint="Leave blank to use the suggested name." onChange={(v) => setCreate({ ...create, name: v })} /></div>
             <div className="col-md-12"><Toggle label="Copy settings from a previous cycle" value={create.copy} onChange={(v) => setCreate({ ...create, copy: v })} /></div>
             {create.copy && (
               <div className="col-md-12"><Select label="Copy from" value={create.copyFromId} options={db.cycles.map((c) => ({ value: c.id, label: c.name }))} onChange={(v) => setCreate({ ...create, copyFromId: v })}

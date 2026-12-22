@@ -330,6 +330,8 @@ export interface Eligibility {
   dojCutoff: ISODate | null
   excludeOnNotice: boolean
   excludedIds: ID[]
+  /** added regardless of the criteria above (optional: older saved data has no list) */
+  includedIds?: ID[]
 }
 
 /** template used for organisation goals pushed at launch */
@@ -344,11 +346,14 @@ export interface GoalTemplate {
   weight: number
 }
 
+/** FY = Apr-Mar, CY = Jan-Dec, CUSTOM = admin-chosen start and end dates */
+export type PeriodType = 'FY' | 'CY' | 'CUSTOM'
+
 export interface Cycle {
   id: ID
   name: string
   reviewPeriod: string
-  periodType: 'FY' | 'CY'
+  periodType: PeriodType
   startDate: ISODate
   endDate: ISODate
   goalPlanName: string

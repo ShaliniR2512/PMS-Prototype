@@ -4,13 +4,13 @@
    the Db, returning a Result, like workflow.ts. UI Design §5.
    ===================================================================== */
 import type {
-  AdminConfig, Competency, Cycle, Db, ErpPersona, GoalCategory, ID, LibraryGoal, PermAction, PermFeature, PermissionMatrix,
+  AdminConfig, Competency, Cycle, Db, ErpPersona, ISODate, PeriodType, GoalCategory, ID, LibraryGoal, PermAction, PermFeature, PermissionMatrix,
   PhaseKey, RatingScale, TargetDirection, Uom,
 } from './types'
 import { targetFormatError } from './rules'
 import { eligibleEmployees, notify, nowISO, todayISO, type Result } from './workflow'
 import { defaultConfig } from './seed'
-import { uid } from './utils'
+import { fmtDate, parseISO, toISO, uid } from './utils'
 
 const ok = (message?: string): Result => ({ ok: true, message })
 const fail = (message: string): Result => ({ ok: false, message })
@@ -376,19 +376,36 @@ export function importLibrary(db: Db, rows: ImportRow[], by: ID): Result {
 /* ---------------- cycles (§5.4) ---------------- */
 export const PHASE_LABEL: Record<PhaseKey, string> = { GOAL_SETTING: 'Goal Setting', MID_YEAR: 'Mid-Year Check-in', YEAR_END: 'Year-End Review' }
 
+export const PERIOD_OPTIONS: { value: PeriodType; label: string }[] = [
+  { value: 'FY', label: 'Financial year (Apr-Mar)' },
+  { value: 'CY', label: 'Calendar year (Jan-Dec)' },
+  { value: 'CUSTOM', label: 'Custom' },
+]
+
+/** Fixed dates of a financial or calendar year starting in `year`. */
+export function yearPeriodDates(type: 'FY' | 'CY', year: number): { startDate: ISODate; endDate: ISODate } {
+  return type === 'FY' ? { startDate: `${year}-04-01`, endDate: `${year + 1}-03-31` } : { startDate: `${year}-01-01`, endDate: `${year}-12-31` }
+}
+
+/** Label shown as the cycle's review period, e.g. "FY 2026-27", "CY 2026" or "01/04/2026 - 30/09/2026". */
+export function periodLabel(type: PeriodType, startDate: ISODate, endDate: ISODate): string {
+  const y = Number(startDate.slice(0, 4))
+  if (type === 'FY') return `FY ${y}-${String(y + 1).slice(2)}`
+  if (type === 'CY') return `CY ${y}`
+  return `${fmtDate(startDate)} - ${fmtDate(endDate)}`
+}
+
 export interface NewCycleInput {
   name: string
-  periodType: 'FY' | 'CY'
-  startYear: number
+  periodType: PeriodType
+  startDate: ISODate
+  endDate: ISODate
   copyFromId: ID | null
 }
 
 export function newCycleDraft(db: Db, inp: NewCycleInput): Cycle {
-  const y = inp.startYear
-  const fy = inp.periodType === 'FY'
-  const startDate = fy ? `${y}-04-01` : `${y}-01-01`
-  const endDate = fy ? `${y + 1}-03-31` : `${y}-12-31`
-  const period = fy ? `FY ${y}-${String(y + 1).slice(2)}` : `CY ${y}`
+  const { startDate, endDate } = inp
+  const period = periodLabel(inp.periodType, startDate, endDate)
   const src = inp.copyFromId ? db.cycles.find((c) => c.id === inp.copyFromId) : undefined
   type Base = Pick<Cycle, 'rules' | 'approval' | 'checkins' | 'reviewTemplate' | 'calibration' | 'instructions'>
   const base: Base = src
@@ -400,7 +417,7 @@ export function newCycleDraft(db: Db, inp: NewCycleInput): Cycle {
     startDate, endDate, goalPlanName: `Goal Setting ${period}`, status: 'DRAFT',
     eligibility: src ? structuredClone(src.eligibility) : {
       legalEntities: [], businessUnits: [], departments: [], locations: [], grades: [], employeeTypes: ['Permanent', 'Contract'],
-      dojCutoff: null, excludeOnNotice: true, excludedIds: [],
+      dojCutoff: null, excludeOnNotice: true, excludedIds: [], includedIds: [],
     },
     rules: structuredClone(base.rules), approval: structuredClone(base.approval), checkins: structuredClone(base.checkins),
     reviewTemplate: structuredClone(base.reviewTemplate), calibration: structuredClone(base.calibration),
@@ -526,8 +543,15 @@ export function saveCycle(db: Db, c: Cycle, by: ID): Result & { id?: ID } {
 export function copyCycle(db: Db, id: ID, by: ID): Result & { id?: ID } {
   const src = db.cycles.find((c) => c.id === id)
   if (!src) return fail('Cycle not found.')
-  const y = Number(src.startDate.slice(0, 4)) + 1
-  const draft = newCycleDraft(db, { name: '', periodType: src.periodType, startYear: y, copyFromId: src.id })
+  let dates: { startDate: ISODate; endDate: ISODate }
+  if (src.periodType === 'CUSTOM') {
+    // next custom period: starts the day after the source ends and lasts as long
+    const s = parseISO(src.startDate)!, e = parseISO(src.endDate)!
+    const ns = new Date(e); ns.setDate(ns.getDate() + 1)
+    const ne = new Date(ns); ne.setDate(ne.getDate() + Math.round((e.getTime() - s.getTime()) / 86400000))
+    dates = { startDate: toISO(ns), endDate: toISO(ne) }
+  } else dates = yearPeriodDates(src.periodType, Number(src.startDate.slice(0, 4)) + 1)
+  const draft = newCycleDraft(db, { name: '', periodType: src.periodType, ...dates, copyFromId: src.id })
   let name = draft.name, n = 2
   while (db.cycles.some((c) => c.name === name)) name = `${draft.name} (${n++})`
   return saveCycle(db, { ...draft, name }, by)

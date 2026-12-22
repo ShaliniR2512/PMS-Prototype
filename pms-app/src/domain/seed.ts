@@ -271,7 +271,7 @@ const phase = (key: Cycle['phases']['GOAL_SETTING']['key'], start: string | null
 function makeCycle(id: string, name: string, period: string, start: string, end: string, status: Cycle['status'], cfg: AdminConfig, phases: Cycle['phases']): Cycle {
   return {
     id, name, reviewPeriod: period, periodType: 'FY', startDate: start, endDate: end, goalPlanName: `Goal Setting ${period}`, status,
-    eligibility: { legalEntities: [], businessUnits: [], departments: [], locations: [], grades: [], employeeTypes: ['Permanent', 'Contract'], dojCutoff: null, excludeOnNotice: true, excludedIds: [] },
+    eligibility: { legalEntities: [], businessUnits: [], departments: [], locations: [], grades: [], employeeTypes: ['Permanent', 'Contract'], dojCutoff: null, excludeOnNotice: true, excludedIds: [], includedIds: [] },
     rules: structuredClone(cfg.goalRules), approval: structuredClone(cfg.approval), checkins: structuredClone(cfg.checkins),
     reviewTemplate: structuredClone(cfg.reviewTemplate), calibration: structuredClone(cfg.calibration),
     instructions: structuredClone(cfg.instructions), libraryMode: 'ALL', libraryGoalIds: [],

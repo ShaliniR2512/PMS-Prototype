@@ -5,10 +5,10 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { TabView, TabPanel } from 'primereact/tabview'
 import { run } from '../../store/db'
 import {
-  audit, completeCycleIfDone, cycleDetailErrors, cycleTabState, PHASE_LABEL, ruleErrors, saveCycle, yeStepErrors, type CycleTab,
+  audit, completeCycleIfDone, cycleDetailErrors, cycleTabState, PERIOD_OPTIONS, PHASE_LABEL, ruleErrors, saveCycle, yeStepErrors, type CycleTab,
 } from '../../domain/admin'
-import type { Cycle, GoalTemplate, PhaseKey } from '../../domain/types'
-import { closePhase, eligibleEmployees, launchPhase } from '../../domain/workflow'
+import type { Cycle, Employee, GoalTemplate, PhaseKey } from '../../domain/types'
+import { closePhase, eligibleEmployees, launchPhase, meetsEligibilityCriteria } from '../../domain/workflow'
 import { fmtDate, fmtDateTime } from '../../domain/utils'
 import { confirmDialog, toast } from '../../shared/components/feedback'
 import { useErp, NO_PERM } from '../useErp'
@@ -170,7 +170,7 @@ function DetailsTab({ c, set, ro }: TabProps) {
     <div className="row g-3">
       <div className="col-md-6"><TextInput label="Cycle Name" required value={c.name} error={e.name} disabled={ro} onChange={(v) => set({ name: v })} /></div>
       <div className="col-md-6"><TextInput label="Goal Plan Name" required value={c.goalPlanName} error={e.goalPlanName} disabled={ro} hint="The title employees see on their goal sheet." onChange={(v) => set({ goalPlanName: v })} /></div>
-      <div className="col-md-4"><Select label="Review Period Type" value={c.periodType} disabled options={[{ value: 'FY', label: 'Financial year (Apr-Mar)' }, { value: 'CY', label: 'Calendar year (Jan-Dec)' }]} onChange={() => undefined} hint="Fixed when the cycle is created." /></div>
+      <div className="col-md-4"><Select label="Review Period Type" value={c.periodType} disabled options={PERIOD_OPTIONS} onChange={() => undefined} hint="Fixed when the cycle is created." /></div>
       <div className="col-md-4"><DateInput label="Cycle Start Date" required value={c.startDate} error={e.startDate} disabled={ro || c.status !== 'DRAFT'} onChange={(v) => set({ startDate: v ?? '' })} /></div>
       <div className="col-md-4"><DateInput label="Cycle End Date" required value={c.endDate} error={e.endDate} min={c.startDate} disabled={ro || c.status !== 'DRAFT'} onChange={(v) => set({ endDate: v ?? '' })} /></div>
       <div className="col-md-4"><TextInput label="Review Period Label" value={c.reviewPeriod} disabled={ro} hint="Shown in the ESS period selector." onChange={(v) => set({ reviewPeriod: v })} /></div>
@@ -191,6 +191,12 @@ function EligibilityTab({ c, set, ro }: TabProps) {
   const uniq = (k: 'legalEntity' | 'businessUnit' | 'department' | 'location' | 'grade' | 'employeeType') =>
     [...new Set([...db.employees.map((e) => e[k]), ...SEL[k]].filter(Boolean))].sort().map((v) => ({ value: v, label: v }))
   const elig = eligibleEmployees(db, c)
+  const included = el.includedIds ?? []
+  const empOpt = (e: Employee) => ({ value: e.id, label: `${e.name} (${e.code})` })
+  // an employee can be in one list only; include offers only those the criteria leave out (plus any already chosen)
+  const includeOpts = db.employees.filter((e) => !el.excludedIds.includes(e.id) && (included.includes(e.id) || !meetsEligibilityCriteria(e, c))).map(empOpt)
+  const excludeOpts = db.employees.filter((e) => !included.includes(e.id)).map(empOpt)
+  const manual = elig.filter((e) => included.includes(e.id) && !meetsEligibilityCriteria(e, c)).length
   const noMgr = elig.filter((e) => !e.managerId)
   const missing = c.status === 'ACTIVE' ? elig.filter((e) => !db.sheets.some((s) => s.cycleId === c.id && s.employeeId === e.id)) : []
   return (
@@ -205,13 +211,15 @@ function EligibilityTab({ c, set, ro }: TabProps) {
           <div className="col-md-6"><MultiSelectField label="Employee Type" value={el.employeeTypes} options={uniq('employeeType')} allLabel="All employee types" disabled={ro} onChange={(v) => setEl({ employeeTypes: v })} /></div>
           <div className="col-md-6"><DateInput label="Date-of-Joining Cut-off" value={el.dojCutoff} disabled={ro} hint="Employees who joined after this date are not eligible." onChange={(v) => setEl({ dojCutoff: v })} /></div>
           <div className="col-md-6 d-flex align-items-end"><Toggle label="Exclude employees on notice period" value={el.excludeOnNotice} disabled={ro} onChange={(v) => setEl({ excludeOnNotice: v })} /></div>
-          <div className="col-md-12"><MultiSelectField label="Exclude Specific Employees" value={el.excludedIds} options={db.employees.map((e) => ({ value: e.id, label: `${e.name} (${e.code})` }))} disabled={ro} hint="e.g. long leave. Excluded employees get no goal sheet." onChange={(v) => setEl({ excludedIds: v })} /></div>
+          <div className="col-md-12"><MultiSelectField label="Include Specific Employees" value={included} options={includeOpts} disabled={ro} hint="Adds employees who do not meet the criteria above, e.g. a new joiner after the cut-off. They get a goal sheet like everyone else." onChange={(v) => setEl({ includedIds: v })} /></div>
+          <div className="col-md-12"><MultiSelectField label="Exclude Specific Employees" value={el.excludedIds} options={excludeOpts} disabled={ro} hint="e.g. long leave. Excluded employees get no goal sheet." onChange={(v) => setEl({ excludedIds: v })} /></div>
         </div>
       </div>
       <div className="col-lg-4">
         <div className="pms-erp-preview">
           <div className="pms-erp-preview__num">{elig.length}</div>
           <div>eligible employee(s) of {db.employees.length}</div>
+          {manual > 0 && <small className="pms-erp-hint">incl. {manual} added specifically</small>}
           <button type="button" className="pms-erp-link mt-1" onClick={() => setList(true)}><i className="pi pi-list" /> View list</button>
         </div>
         {noMgr.length > 0 && (
@@ -236,6 +244,7 @@ function EligibilityTab({ c, set, ro }: TabProps) {
         <Grid rows={elig} title="Employees" cols={[
           { field: 'code', header: 'Code' }, { field: 'name', header: 'Name' }, { field: 'department', header: 'Department' }, { field: 'grade', header: 'Grade' },
           { header: 'Manager', body: (e) => db.employees.find((m) => m.id === e.managerId)?.name ?? <span className="text-warning">No manager</span> },
+          { header: 'Basis', body: (e) => (meetsEligibilityCriteria(e, c) ? 'Criteria' : <Badge text="Included specifically" kind="inprogress" />) },
         ]} />
       </ErpModal>
     </div>
