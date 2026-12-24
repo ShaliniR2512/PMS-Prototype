@@ -301,3 +301,13 @@
 .pms-erp-stepbar__item > small { color: #667085; font-size: 12px; white-space: nowrap; }
 .pms-erp-stepbar__item:hover { background: #F2F4F7; }
 .pms-master .assigned-status-badge { white-space: nowrap; }
+
+/* PMS Model (Product Owner) */
+.pms-erp-models { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.pms-erp-models > .pms-erp-model { display: flex; flex-direction: column; gap: 6px; text-align: left; background: #fff; border: 1.5px solid #EAECF0; border-radius: 12px; padding: 14px 16px; cursor: pointer; color: #344054; }
+.pms-erp-models > .pms-erp-model:hover { border-color: var(--primary-color); }
+.pms-erp-models > .pms-erp-model.is-picked { border-color: var(--primary-color); background: var(--pms-erp-soft); box-shadow: 0 0 0 3px rgba(0, 139, 139, .12); }
+.pms-erp-model > .pms-erp-model__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 15px; }
+.pms-erp-model > .pms-erp-model__sum { font-size: 13px; color: #475467; }
+.pms-erp-model > ul { margin: 2px 0 0; padding-left: 18px; font-size: 12.5px; color: #667085; }
+.pms-erp-model-tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 10px; background: var(--pms-erp-soft); color: var(--primary-color); }
