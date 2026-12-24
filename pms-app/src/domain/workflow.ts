@@ -229,6 +229,8 @@ export function addGoal(db: Db, sheetId: ID, data: Omit<Goal, 'id' | 'sheetId' |
       changes: [{ field: 'title', from: '(new goal)', to: data.title }],
     }
     db.goals.push(g)
+    const cs = syncCascade(db, g, [], by)
+    if (!cs.ok) return cs
     log(db, s, by, `Manager added goal "${data.title}"`)
     return { ...ok('Goal added.'), id: g.id }
   }
@@ -239,6 +241,8 @@ export function addGoal(db: Db, sheetId: ID, data: Omit<Goal, 'id' | 'sheetId' |
   if (goals.length >= c.rules.maxGoals) return fail(`You can have at most ${c.rules.maxGoals} goals.`)
   const g: Goal = { ...data, id: uid('g'), sheetId, createdOn: nowISO(db) }
   db.goals.push(g)
+  const cs = syncCascade(db, g, [], by)
+  if (!cs.ok) return cs
   touchDraft(db, s, by)
   return { ...ok('Goal added.'), id: g.id }
 }
@@ -263,10 +267,16 @@ export function updateGoal(db: Db, goalId: ID, patch: Partial<Goal>, by: ID, asM
       if (ex) ex.to = to
       else changes.push({ field: k, from, to })
     })
+    const before = (g.subGoals ?? []).map((x) => ({ ...x })) // plain copy: g is an immer draft
     Object.assign(g, patch, { changes })
+    const cs = syncCascade(db, g, before, by)
+    if (!cs.ok) return cs
   } else {
     if (!sheetEditable(s)) return fail('Your goals are approved. Request a change to edit.')
+    const before = (g.subGoals ?? []).map((x) => ({ ...x })) // plain copy: g is an immer draft
     Object.assign(g, patch, { needsConfirmation: false })
+    const cs = syncCascade(db, g, before, by)
+    if (!cs.ok) return cs
     touchDraft(db, s, by)
   }
   return ok('Goal saved.')
@@ -284,8 +294,83 @@ export function deleteGoal(db: Db, goalId: ID, by: ID, asManager = false): Resul
     if (rule === 'NONE' || (rule === 'ASSIGNED' && g.source !== 'ASSIGNED')) return fail('You can delete only goals you assigned.')
     log(db, s, by, `Manager removed goal "${g.title}"`)
   }
+  for (const sg of g.subGoals ?? []) {
+    if (!sg.linkedGoalId) continue
+    const r = removeCascaded(db, sg.linkedGoalId, by)
+    if (!r.ok) return r
+  }
   db.goals = db.goals.filter((x) => x.id !== goalId)
   return ok('Goal deleted.')
+}
+
+/* ---------------- OKR cascade: sub-goals assigned to others become KPIs on their sheets ---------------- */
+/** Removes a cascaded KPI (and what it cascaded further) from the assignee's sheet. */
+function removeCascaded(db: Db, goalId: ID, by: ID): Result {
+  const linked = db.goals.find((x) => x.id === goalId)
+  if (!linked) return ok('')
+  const ls = db.sheets.find((x) => x.id === linked.sheetId)!
+  if (!sheetEditable(ls)) return fail(`"${linked.title}" is on ${empName(db, ls.employeeId)}'s goal sheet, which is no longer open for changes.`)
+  for (const sg of linked.subGoals ?? []) {
+    if (!sg.linkedGoalId) continue
+    const r = removeCascaded(db, sg.linkedGoalId, by)
+    if (!r.ok) return r
+  }
+  db.goals = db.goals.filter((x) => x.id !== goalId)
+  log(db, ls, by, `Cascaded goal "${linked.title}" removed by ${empName(db, by)}`)
+  return ok('')
+}
+
+/**
+ * Keeps cascaded KPIs in step with a KPI's sub-goals (OKR cycles only). `before` is the sub-goal
+ * list before this change. Fails, so nothing is saved, when an assignee's sheet cannot take the change.
+ */
+export function syncCascade(db: Db, g: Goal, before: SubGoal[], by: ID): Result {
+  const s = db.sheets.find((x) => x.id === g.sheetId)!
+  const c = cycleOf(db, s)
+  if (c.model !== 'OKR') return ok('')
+  const owner = s.employeeId
+  // the list may come frozen from the screen; work on our own copies so links can be written
+  if (g.subGoals) g.subGoals = g.subGoals.map((x) => ({ ...x }))
+  const now = g.subGoals ?? []
+  // removed, or handed to someone else: take the old cascaded KPI away
+  for (const old of before) {
+    if (!old.linkedGoalId) continue
+    const cur = now.find((x) => x.id === old.id)
+    if (cur && cur.assigneeId === old.assigneeId && cur.linkedGoalId === old.linkedGoalId) continue
+    const r = removeCascaded(db, old.linkedGoalId, by)
+    if (!r.ok) return r
+    if (cur) cur.linkedGoalId = undefined
+  }
+  for (const sg of now) {
+    if (!sg.assigneeId || sg.assigneeId === owner) { sg.linkedGoalId = undefined; continue }
+    const name = empName(db, sg.assigneeId)
+    const linked = sg.linkedGoalId ? db.goals.find((x) => x.id === sg.linkedGoalId) : undefined
+    const endDate = sg.dueDate ?? g.endDate
+    if (linked) {
+      if (linked.title === sg.title && linked.target === (sg.target ?? '') && linked.endDate === endDate && linked.objectiveId === g.objectiveId) continue
+      const ls = db.sheets.find((x) => x.id === linked.sheetId)!
+      if (!sheetEditable(ls)) return fail(`${name}'s goal sheet is no longer open for changes, so the sub-goal "${linked.title}" cannot change.`)
+      Object.assign(linked, { title: sg.title, kpi: sg.title, target: sg.target ?? '', endDate, objectiveId: g.objectiveId })
+      continue
+    }
+    const as = db.sheets.find((x) => x.cycleId === c.id && x.employeeId === sg.assigneeId)
+    if (!as) return fail(`${name} is not part of this cycle, so the sub-goal "${sg.title}" cannot be assigned to them.`)
+    if (!sheetEditable(as)) return fail(`${name}'s goal sheet is not open for changes, so the sub-goal "${sg.title}" cannot be assigned to them now.`)
+    if (sheetGoals(db, as.id).length >= c.rules.maxGoals) return fail(`${name} already has the maximum of ${c.rules.maxGoals} goals.`)
+    const id = uid('g')
+    db.goals.push({
+      id, sheetId: as.id, title: sg.title, kpi: sg.title, description: `Cascaded from "${g.title}" (${empName(db, owner)}).`,
+      categoryId: g.categoryId, uomId: g.uomId, directionId: g.directionId, target: sg.target ?? '', weight: 0,
+      startDate: g.startDate, endDate, objectiveId: g.objectiveId, parentGoalId: g.id,
+      source: 'ASSIGNED', sourceById: owner, sourceLabel: `Cascaded by ${empName(db, owner)}`,
+      mandatory: true, editable: [], needsConfirmation: true, createdOn: nowISO(db),
+    })
+    sg.linkedGoalId = id
+    touchDraft(db, as, by)
+    log(db, as, by, `Sub-goal "${sg.title}" cascaded by ${empName(db, owner)}`)
+    notify(db, 'N2', sg.assigneeId, { manager: empName(db, owner), goal: sg.title })
+  }
+  return ok('')
 }
 
 /* ---------------- submit / withdraw ---------------- */
@@ -484,7 +569,7 @@ export function shareGoal(db: Db, goalId: ID, by: ID, to: ID[], message?: string
   to.forEach((rid) => {
     db.suggestions.unshift({
       id: uid('sg'), cycleId: s.cycleId, toEmployeeId: rid, fromEmployeeId: by, kind: 'SHARED',
-      goal: { ...rest, editable: undefined, sourceLabel: undefined, libraryGoalId: rest.libraryGoalId }, message,
+      goal: { ...rest, editable: undefined, sourceLabel: undefined, libraryGoalId: rest.libraryGoalId, subGoals: undefined }, message,
       status: 'PENDING', createdOn: nowISO(db),
     })
     notify(db, 'N3', rid, { colleague: empName(db, by), goal: g.title })

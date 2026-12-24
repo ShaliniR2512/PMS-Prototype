@@ -10,8 +10,11 @@ import type {
 import { launchPhase } from './workflow'
 import { defaultPermissions } from './admin'
 import { seedPart2 } from './seedReview'
+import { seedOkr } from './seedOkr'
 
-export const SCHEMA_VERSION = 4
+export const SCHEMA_VERSION = 6
+/** model of the seeded company (OKR is built first) */
+export const SEED_MODEL = 'OKR' as const
 const T0 = '2026-12-01T09:30:00.000Z'
 
 /* ---------------- Employees (mock Core HR) ---------------- */
@@ -270,12 +273,12 @@ const phase = (key: Cycle['phases']['GOAL_SETTING']['key'], start: string | null
 
 function makeCycle(id: string, name: string, period: string, start: string, end: string, status: Cycle['status'], cfg: AdminConfig, phases: Cycle['phases']): Cycle {
   return {
-    id, name, reviewPeriod: period, periodType: 'FY', startDate: start, endDate: end, goalPlanName: `Goal Setting ${period}`, status,
+    id, name, model: SEED_MODEL, reviewPeriod: period, periodType: 'FY', startDate: start, endDate: end, goalPlanName: `Goal Setting ${period}`, status,
     eligibility: { legalEntities: [], businessUnits: [], departments: [], locations: [], grades: [], employeeTypes: ['Permanent', 'Contract'], dojCutoff: null, excludeOnNotice: true, excludedIds: [], includedIds: [] },
     rules: structuredClone(cfg.goalRules), approval: structuredClone(cfg.approval), checkins: structuredClone(cfg.checkins),
     reviewTemplate: structuredClone(cfg.reviewTemplate), calibration: structuredClone(cfg.calibration),
     instructions: structuredClone(cfg.instructions), libraryMode: 'ALL', libraryGoalIds: [],
-    orgGoals: [], phases, createdOn: T0,
+    orgGoals: [], orgObjectives: [], phases, createdOn: T0,
   }
 }
 
@@ -300,7 +303,7 @@ export function buildSeed(): Db {
   }]
 
   const db: Db = {
-    schemaVersion: SCHEMA_VERSION, simToday: null, employees: structuredClone(employees), pmsAdmins: ['E002'],
+    schemaVersion: SCHEMA_VERSION, pmsModel: { model: SEED_MODEL, updatedOn: null, updatedBy: null }, simToday: null, employees: structuredClone(employees), pmsAdmins: ['E002'],
     hrbps: [{ employeeId: 'E017', departments: ['Sales', 'Finance'] }],
     l2Rules: [{ id: 'l2-1', grades: ['G5', 'G6'], departments: [], approver: 'SKIP_LEVEL' }],
     permissions: defaultPermissions(),
@@ -312,7 +315,7 @@ export function buildSeed(): Db {
     cbTeam: ['E021'], financeApprovers: ['E008'],
     uoms: structuredClone(uoms), directions: structuredClone(directions), categories: structuredClone(categories),
     ratingScales: structuredClone(ratingScales), config, library: structuredClone(library),
-    cycles: [prev, cur], sheets: [], goals: [], suggestions: [], notifications: [],
+    cycles: [prev, cur], sheets: [], goals: [], objectives: [], suggestions: [], notifications: [],
     competencies: structuredClone(competencies), checkins: [], feedback: [], reviews: [], feedback360: [], pools: [],
     compCycles: [], compRecords: [], letters: [],
   }
@@ -420,6 +423,7 @@ export function buildSeed(): Db {
   })
   /* ---- Part 2: year-end review of FY 2025-26, compensation, mid-year check-ins of FY 2026-27 ---- */
   seedPart2(db, prev, cur, goalFromLib)
+  seedOkr(db)
   db.notifications.sort((a, b) => b.createdOn.localeCompare(a.createdOn))
   return db
 }

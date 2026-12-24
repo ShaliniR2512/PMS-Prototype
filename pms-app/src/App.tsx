@@ -20,6 +20,7 @@ import { CycleSetupPage } from './erp/cycles/CycleSetupPage'
 import { TrackerPage } from './erp/cycles/TrackerPage'
 import { LibraryPage } from './erp/pages/LibraryPage'
 import { PersonasPage } from './erp/pages/PersonasPage'
+import { PmsModelPage } from './erp/pages/PmsModelPage'
 import { AuditPage } from './erp/pages/AuditPage'
 import { UomPage } from './erp/masters/UomPage'
 import { DirectionPage } from './erp/masters/DirectionPage'
@@ -78,6 +79,7 @@ export default function App() {
             <Route path="config" element={<Navigate to="goalRules" replace />} />
             <Route path="config/:section" element={<ConfigPage />} />
             <Route path="audit" element={<AuditPage />} />
+            <Route path="model" element={<PmsModelPage />} />
             <Route path="*" element={<Navigate to="dashboard" replace />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

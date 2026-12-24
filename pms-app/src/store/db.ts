@@ -12,14 +12,37 @@ import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import { produce } from 'immer'
 import type { Db, GoalRules } from '../domain/types'
-import { buildSeed, SCHEMA_VERSION } from '../domain/seed'
+import { buildSeed, SCHEMA_VERSION, SEED_MODEL } from '../domain/seed'
+import { seedOkr } from '../domain/seedOkr'
 import type { Result } from '../domain/workflow'
 
 export const DB_KEY = 'pms-db'
 
-/** v3 → v4: goal cascading settings added; KPIs-per-goal and threshold/stretch settings removed. */
+/**
+ * Brings older saved data forward step by step; null = too old, re-seed.
+ * v3 → v4: goal cascading settings added; KPIs-per-goal and threshold/stretch settings removed.
+ * v4 → v5: company PMS model added; every existing cycle gets it.
+ * v5 → v6: OKR objectives. A model nobody has chosen yet becomes OKR (built first).
+ */
 function upgradeDb(data: Db, version: number): Db | null {
-  if (version !== 3) return null
+  if (version < 3 || version > SCHEMA_VERSION) return null
+  if (version === 3) upgradeTo4(data)
+  if (version <= 4) {
+    data.pmsModel ??= { model: SEED_MODEL, updatedOn: null, updatedBy: null }
+    data.cycles.forEach((c) => { c.model ??= data.pmsModel.model })
+  }
+  if (version <= 5) {
+    if (!data.pmsModel.updatedBy) {
+      data.pmsModel.model = 'OKR'
+      data.cycles.forEach((c) => { c.model = 'OKR' })
+    }
+    seedOkr(data)
+  }
+  data.schemaVersion = SCHEMA_VERSION
+  return data
+}
+
+function upgradeTo4(data: Db) {
   const fix = (r: GoalRules) => {
     const old = r as GoalRules & { kpisPerGoal?: number; thresholdStretch?: boolean }
     delete old.kpisPerGoal
@@ -29,8 +52,6 @@ function upgradeDb(data: Db, version: number): Db | null {
   }
   fix(data.config.goalRules)
   data.cycles.forEach((c) => fix(c.rules))
-  data.schemaVersion = SCHEMA_VERSION
-  return data
 }
 
 export const useDb = create<Db>()(

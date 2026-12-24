@@ -6,7 +6,7 @@ import { useCurrentUser, activeCycleOf } from '../../store/hooks'
 import type { Checkin, Employee, ProgressStatus } from '../../domain/types'
 import { checkinOf, checkinPeriods, currentPeriod, reviewCheckin, scaleOf } from '../../domain/review'
 import { reportees, todayISO } from '../../domain/workflow'
-import { achievementPct } from '../../domain/scoring'
+import { goalPct } from '../../domain/okr'
 import { fmtDate } from '../../domain/utils'
 import { BreadcrumbHeader } from '../../shared/components/BreadcrumbHeader'
 import { AppDialog } from '../../shared/components/AppDialog'
@@ -140,7 +140,7 @@ function RespondDialog({ ci, onClose }: { ci: Checkin | null; onClose: () => voi
             {ci.entries.map((x) => {
               const g = db.goals.find((y) => y.id === x.goalId)
               const uom = db.uoms.find((u) => u.id === g?.uomId)
-              const pct = g ? achievementPct(g.target, x.actual, uom, db.directions.find((d) => d.id === g.directionId), cycle.reviewTemplate.achievementCap) : null
+              const pct = g ? goalPct(db, g, x.actual, cycle.reviewTemplate.achievementCap, cycle.model === 'OKR' && g.subGoals?.length ? x.subProgress ?? {} : undefined) : null
               return (
                 <tr key={x.goalId}>
                   <td><b>{g?.title}</b><small className="pms-hint">Actual {x.actual ?? '-'} / target {formatValue(g?.target, uom)}</small></td>

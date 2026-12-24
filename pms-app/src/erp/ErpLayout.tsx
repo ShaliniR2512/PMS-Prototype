@@ -5,6 +5,7 @@ import { useSession } from '../store/session'
 import { useCurrentUser } from '../store/hooks'
 import { useDb } from '../store/db'
 import { can, erpPersonaOf } from '../domain/admin'
+import { isSuperAdmin } from '../domain/model'
 import type { PermFeature } from '../domain/types'
 import { applyPortalCss } from '../shared/portalCss'
 import { Empty } from './ui/kit'
@@ -58,6 +59,9 @@ const MENU: (ErpMenuItem & { perm?: PermFeature; childPerm?: PermFeature[] })[] 
   },
 ]
 
+/* The Product Owner (super admin) sets product-level settings only; the client's admins configure the rest. */
+const SUPER_MENU: ErpMenuItem[] = [{ name: 'PMS Model', icon: 'model', link: '/erp/model' }]
+
 const ROUTE_PERM: [string, PermFeature][] = [
   ['/erp/personas', 'PERSONAS'], ['/erp/cycles', 'CYCLE'], ['/erp/tracker', 'TRACKER'], ['/erp/library', 'LIBRARY'],
   ['/erp/masters', 'MASTERS'], ['/erp/config', 'CONFIG'], ['/erp/audit', 'CONFIG'],
@@ -69,7 +73,8 @@ export function ErpLayout() {
   const portal = useSession((s) => s.portal)
   const user = useCurrentUser()
   const db = useDb()
-  const allowed = portal === 'ERP' && !!user && !!erpPersonaOf(db, user.id)
+  const superAdmin = isSuperAdmin(user?.id)
+  const allowed = portal === 'ERP' && !!user && (superAdmin || !!erpPersonaOf(db, user.id))
   useLayoutEffect(() => { if (allowed) applyPortalCss('ERP') }, [allowed])
   const loc = useLocation()
   const menu = useMemo(() => MENU.flatMap((m) => {
@@ -82,6 +87,18 @@ export function ErpLayout() {
   }), [db, user?.id])
 
   if (!allowed) return <Navigate to="/?portal=ERP" replace />
+  const onModel = loc.pathname.startsWith('/erp/model')
+  if (superAdmin) {
+    if (!onModel) return <Navigate to="/erp/model" replace />
+    return <ErpShell menu={SUPER_MENU}><Outlet /></ErpShell>
+  }
+  if (onModel) {
+    return (
+      <ErpShell menu={menu}>
+        <Empty icon="pi-lock" title="No access">The PMS model is set by the Product Owner only.</Empty>
+      </ErpShell>
+    )
+  }
   const need = ROUTE_PERM.find(([p]) => loc.pathname.startsWith(p))
   const blocked = need && !can(db, user.id, need[1])
   return (

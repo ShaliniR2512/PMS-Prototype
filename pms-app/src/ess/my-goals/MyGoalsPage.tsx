@@ -15,13 +15,13 @@ import {
   copyGoals, requestChange, acknowledgeSheet, sheetEditable, employeeWindowOpen, empName, todayISO,
 } from '../../domain/workflow'
 import { canDelete } from '../../domain/rules'
-import { achievementPct } from '../../domain/scoring'
 import { daysBetween, fmtDate, fmtDateTime, sum } from '../../domain/utils'
 import { BreadcrumbHeader } from '../../shared/components/BreadcrumbHeader'
 import { SheetStatusBadge } from '../../shared/components/StatusBadge'
 import { confirmDialog, toast } from '../../shared/components/feedback'
 import { WeightMeter, InstructionPanel, PhaseStepper, EmptyState, Avatar, HistoryTimeline } from '../../shared/pms/widgets'
-import { GoalCard, GoalFormDrawer, CategoryChip, formatValue, type GoalDraft } from '../../shared/pms/goal-ui'
+import { GoalCard, GoalFormDrawer, CategoryChip, formatValue, NEW_OBJECTIVE, type GoalDraft } from '../../shared/pms/goal-ui'
+import { addObjective, goalPct, groupByObjective, isOkr, objectiveOptions, OBJECTIVE_KIND_LABEL } from '../../domain/okr'
 import { AddGoalChooser, LibraryPicker, SuggestionsDrawer, ShareDialog, SubmitDialog, RequestChangeDialog } from './dialogs'
 import { AppDialog } from '../../shared/components/AppDialog'
 
@@ -107,6 +107,10 @@ export function MyGoalsPage() {
     return ms && ms.cycleId === cycle.id && ms.employeeId === manager.id && ['APPROVED', 'APPROVED_EDITED'].includes(ms.status)
   }) : []
   const alignOptions = managerGoals.map((g) => ({ label: g.title, value: g.id }))
+  const okr = isOkr(cycle)
+  const objectives = okr ? objectiveOptions(db, cycle, me, goals) : undefined
+  // OKR: sub-goals can go to anyone taking part in this cycle
+  const people = okr ? db.employees.filter((e) => db.sheets.some((s) => s.cycleId === cycle.id && s.employeeId === e.id)).map((e) => ({ label: `${e.name} (${e.code})`, value: e.id })) : undefined
 
   /* ---- actions ---- */
   const remainingFor = () => Math.max(0, Math.min(r.maxWeight, r.totalWeight - total))
@@ -132,13 +136,20 @@ export function MyGoalsPage() {
     if (n) toast.success(`${n} goal(s) added`, 'Set the weight on each new goal.')
   }
   const openCustom = () => setForm({
-    open: true, title: 'Create my own goal',
+    open: true, title: isOkr(cycle) ? 'Add KPI' : 'Create my own goal',
     initial: { source: 'CUSTOM', sourceLabel: 'Custom', mandatory: false, weight: remainingFor(), startDate: cycle.startDate, endDate: cycle.endDate },
   })
-  const saveForm = (g: GoalDraft) => {
-    const res = g.id
-      ? run((d) => updateGoal(d, g.id!, g, me.id))
-      : run((d) => addGoal(d, sheet.id, g as Omit<Goal, 'id' | 'sheetId' | 'createdOn'>, me.id))
+  const saveForm = (draft: GoalDraft) => {
+    const { newObjective, ...g } = draft
+    // OKR: an objective typed in the form is created in the same step as the KPI
+    const res = run((d) => {
+      if (g.objectiveId === NEW_OBJECTIVE) {
+        const o = addObjective(d, cycle.id, me.id, newObjective ?? '')
+        if (!o.ok) return o
+        g.objectiveId = o.id
+      }
+      return g.id ? updateGoal(d, g.id, g, me.id) : addGoal(d, sheet.id, g as Omit<Goal, 'id' | 'sheetId' | 'createdOn'>, me.id)
+    })
     toast.result(res, g.id ? 'Goal saved' : 'Goal added')
     if (res.ok) setForm((f) => ({ ...f, open: false }))
     return res.ok
@@ -149,6 +160,21 @@ export function MyGoalsPage() {
     setTimeout(() => document.getElementById(`goal-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50)
     setTimeout(() => setHighlight(null), 2500)
   }
+
+  const renderCard = (g: Goal, i: number, grouped: boolean) => (
+    <GoalCard
+      key={g.id} goal={g} db={db} index={i} highlight={highlight === g.id} hideObjective={grouped}
+      editable={editable} weightEnabled={r.weightageEnabled} showChanges={['APPROVED_EDITED', 'APPROVED'].includes(sheet.status)}
+      onEdit={() => setForm({ open: true, title: 'Edit goal', initial: { ...g } })}
+      onDelete={canDelete(g) ? () => confirmDialog({
+        title: 'Delete goal?', message: `“${g.title}” will be removed from your sheet.`, confirmLabel: 'Delete',
+        onAccept: () => toast.result(run((d) => deleteGoal(d, g.id, me.id)), 'Goal deleted'),
+      }) : undefined}
+      onShare={r.allowedSources.shared ? () => setShareFor(g) : undefined}
+      onWeight={(w) => { const res = run((d) => updateGoal(d, g.id, { weight: w }, me.id)); if (!res.ok) toast.error(res.message ?? 'Invalid weight') }}
+      onReply={sheet.status === 'SENT_BACK' ? (t) => mutate((d) => { const x = d.goals.find((y) => y.id === g.id); if (x?.review) x.review.reply = t }) : undefined}
+    />
+  )
 
   return (
     <div className="pms-page has-footer">
@@ -240,20 +266,17 @@ export function MyGoalsPage() {
         </EmptyState>
       ) : (
         <div className="pms-goals">
-          {shown.map((g, i) => (
-            <GoalCard
-              key={g.id} goal={g} db={db} index={i} highlight={highlight === g.id}
-              editable={editable} weightEnabled={r.weightageEnabled} showChanges={['APPROVED_EDITED', 'APPROVED'].includes(sheet.status)}
-              onEdit={() => setForm({ open: true, title: 'Edit goal', initial: { ...g } })}
-              onDelete={canDelete(g) ? () => confirmDialog({
-                title: 'Delete goal?', message: `“${g.title}” will be removed from your sheet.`, confirmLabel: 'Delete',
-                onAccept: () => toast.result(run((d) => deleteGoal(d, g.id, me.id)), 'Goal deleted'),
-              }) : undefined}
-              onShare={r.allowedSources.shared ? () => setShareFor(g) : undefined}
-              onWeight={(w) => { const res = run((d) => updateGoal(d, g.id, { weight: w }, me.id)); if (!res.ok) toast.error(res.message ?? 'Invalid weight') }}
-              onReply={sheet.status === 'SENT_BACK' ? (t) => mutate((d) => { const x = d.goals.find((y) => y.id === g.id); if (x?.review) x.review.reply = t }) : undefined}
-            />
-          ))}
+          {okr ? groupByObjective(db, cycle, shown, me).map((grp) => (
+            <div key={grp.key} className="pms-okr-group">
+              <div className="pms-okr-group__head">
+                <i className="pi pi-bullseye" />
+                <span className="pms-okr-group__title">{grp.objective?.title ?? 'No objective selected'}</span>
+                {grp.objective && <span className="pms-tag">{OBJECTIVE_KIND_LABEL[grp.objective.kind]}</span>}
+                <span className="pms-okr-group__meta">{grp.goals.length} KPI(s){r.weightageEnabled ? ` · ${sum(grp.goals.map((g) => g.weight))}% weight` : ''}</span>
+              </div>
+              {grp.goals.map((g) => renderCard(g, shown.indexOf(g), true))}
+            </div>
+          )) : shown.map((g, i) => renderCard(g, i, false))}
         </div>
       )}
 
@@ -282,7 +305,8 @@ export function MyGoalsPage() {
       }} />
       <LibraryPicker open={libOpen} onClose={() => setLibOpen(false)} db={db} cycle={cycle} me={me} existing={goals} onAdd={addFromLibrary} />
       <GoalFormDrawer open={form.open} onClose={() => setForm((f) => ({ ...f, open: false }))} db={db} cycle={cycle} initial={form.initial}
-        otherGoals={goals} alignOptions={alignOptions} title={form.title} onSave={(g) => saveForm(g)} />
+        otherGoals={goals} alignOptions={alignOptions} title={form.title} onSave={(g) => saveForm(g)}
+        objectives={objectives} canAddObjective people={people} ownerId={me.id} />
       <SuggestionsDrawer open={suggOpen} onClose={() => setSuggOpen(false)} db={db} me={me} editable={editable}
         onAdd={(ids) => ids.forEach((id) => toast.result(run((d) => acceptSuggestion(d, id, me.id)), 'Added to your sheet'))}
         onDismiss={(id) => { run((d) => dismissSuggestion(d, id)); toast.info('Suggestion dismissed') }} />
@@ -330,10 +354,9 @@ function PreviousYear({ sheetId, onCopy, canCopy }: { sheetId: string; onCopy: (
       <div className="pms-goals">
         {goals.map((g, i) => {
           const uom = db.uoms.find((u) => u.id === g.uomId)
-          const dir = db.directions.find((d) => d.id === g.directionId)
           const rg = rv?.goals.find((x) => x.goalId === g.id)
           const actual = rg?.actual
-          const pct = achievementPct(g.target, actual, uom, dir, cycle.reviewTemplate.achievementCap)
+          const pct = goalPct(db, g, actual, cycle.reviewTemplate.achievementCap)
           const lv = showRating ? scale?.levels.find((l) => l.value === rg?.managerRating) : undefined
           return (
             <div key={g.id} className={`pms-goal pms-goal--past ${sel.includes(g.id) ? 'is-selected' : ''}`} onClick={() => canCopy && setSel((x) => x.includes(g.id) ? x.filter((y) => y !== g.id) : [...x, g.id])}>

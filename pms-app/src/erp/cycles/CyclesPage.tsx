@@ -5,6 +5,7 @@ import { run } from '../../store/db'
 import { archiveCycle, copyCycle, deleteCycle, newCycleDraft, PERIOD_OPTIONS, periodLabel, PHASE_LABEL, saveCycle, yearPeriodDates } from '../../domain/admin'
 import type { Cycle, ISODate, PeriodType, PhaseKey, PhaseStatus } from '../../domain/types'
 import { eligibleEmployees } from '../../domain/workflow'
+import { MODEL_INFO } from '../../domain/model'
 import { fmtDate } from '../../domain/utils'
 import { confirmDialog, toast } from '../../shared/components/feedback'
 import { useErp, NO_PERM } from '../useErp'
@@ -35,7 +36,7 @@ export function CyclesPage() {
     const sheets = db.sheets.filter((s) => s.cycleId === c.id)
     const done = sheets.filter((s) => ['APPROVED', 'APPROVED_EDITED'].includes(s.status)).length
     return {
-      ...c, statusLabel: CYCLE_BADGE[c.status][0], dates: `${fmtDate(c.startDate)} - ${fmtDate(c.endDate)}`,
+      ...c, modelLabel: MODEL_INFO[c.model].label, statusLabel: CYCLE_BADGE[c.status][0], dates: `${fmtDate(c.startDate)} - ${fmtDate(c.endDate)}`,
       eligible: sheets.length || eligibleEmployees(db, c).length, completion: sheets.length ? Math.round((done / sheets.length) * 100) : null,
     }
   }), [db])
@@ -70,6 +71,7 @@ export function CyclesPage() {
   const cols: Col<Row>[] = [
     { field: 'name', header: 'Cycle Name', body: (r) => <button type="button" className="pms-erp-link fw-semibold" onClick={() => nav(`/erp/cycles/${r.id}`)}>{r.name}</button> },
     { field: 'reviewPeriod', header: 'Review Period' },
+    { field: 'modelLabel', header: 'Model', body: (r) => <span className="pms-erp-model-tag" title={MODEL_INFO[r.model].label}>{MODEL_INFO[r.model].short}</span> },
     { field: 'dates', header: 'Start - End' },
     { header: 'Phases', body: (r) => <PhaseBadges c={r} /> },
     { field: 'eligible', header: 'Eligible', filter: false, width: '100px' },
@@ -113,6 +115,7 @@ export function CyclesPage() {
         footer={<FormButtons secondary="Cancel" onSecondary={() => setCreate(null)} primary="Create & continue" onPrimary={doCreate} disabled={createBlocked} />}>
         {create && (
           <div className="row g-3">
+            <div className="col-12"><small className="pms-erp-hint"><i className="pi pi-info-circle" /> This cycle uses the company's PMS model: <b>{MODEL_INFO[db.pmsModel.model].label}</b>. Only the Product Owner can change it.</small></div>
             <div className="col-12"><Radios label="Review period" value={create.periodType} onChange={changePeriod} options={PERIOD_OPTIONS} /></div>
             <div className="col-md-6"><DateInput label="Start date" required value={create.startDate} disabled={!custom} error={custom ? dateErr.start : undefined}
               onChange={(v) => setCreate({ ...create, startDate: v ?? '' })} hint={custom ? undefined : 'Set by the review period.'} /></div>

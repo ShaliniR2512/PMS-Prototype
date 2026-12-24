@@ -4,10 +4,12 @@ import { useDb } from './db'
 import { useSession } from './session'
 import type { Cycle, Db, Employee, PersonaKey } from '../domain/types'
 import { todayISO } from '../domain/workflow'
+import { isSuperAdmin, PRODUCT_OWNER } from '../domain/model'
 
 export const useCurrentUser = (): Employee | undefined => {
   const id = useSession((s) => s.userId)
-  return useDb((d) => d.employees.find((e) => e.id === id))
+  const emp = useDb((d) => d.employees.find((e) => e.id === id))
+  return isSuperAdmin(id) ? PRODUCT_OWNER : emp
 }
 
 export const useToday = () => useDb((d) => todayISO(d))

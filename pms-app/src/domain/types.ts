@@ -351,9 +351,14 @@ export interface GoalTemplate {
 /** FY = Apr-Mar, CY = Jan-Dec, CUSTOM = admin-chosen start and end dates */
 export type PeriodType = 'FY' | 'CY' | 'CUSTOM'
 
+/** Goal-setting model: OKR, TQM-based MPCP or Balanced Scorecard */
+export type PmsModel = 'OKR' | 'MPCP' | 'BSC'
+
 export interface Cycle {
   id: ID
   name: string
+  /** model this cycle runs under: copied from the company model at creation, kept once launched */
+  model: PmsModel
   reviewPeriod: string
   periodType: PeriodType
   startDate: ISODate
@@ -370,6 +375,8 @@ export interface Cycle {
   libraryMode: 'ALL' | 'SELECTED'
   libraryGoalIds: ID[]
   orgGoals: GoalTemplate[]
+  /** OKR: organisation objectives employees pick from */
+  orgObjectives: Objective[]
   phases: Record<PhaseKey, Phase>
   createdOn: ISODateTime
 }
@@ -419,6 +426,22 @@ export interface SubGoal {
   title: string
   target?: string
   dueDate?: ISODate
+  /** OKR: who does it. Unset or the KPI owner = self; anyone else gets it as a KPI on their own sheet. */
+  assigneeId?: ID
+  /** OKR: the KPI created on the assignee's sheet for this sub-goal */
+  linkedGoalId?: ID
+}
+
+/** OKR objective. Organisation objectives live on the cycle; employees' own objectives live in db.objectives. */
+export interface Objective {
+  id: ID
+  title: string
+  description?: string
+}
+export interface EmployeeObjective extends Objective {
+  cycleId: ID
+  ownerId: ID
+  createdOn: ISODateTime
 }
 
 export interface Goal {
@@ -449,6 +472,8 @@ export interface Goal {
   /** weight / target confirmation pending (copied, multi-added from library) */
   needsConfirmation?: boolean
   notes?: string
+  /** OKR: the objective this KPI belongs to */
+  objectiveId?: ID
   subGoals?: SubGoal[]
   review?: { decision: 'OK' | 'REVISE' | null; comment?: string; reply?: string }
   changes?: FieldChange[]
@@ -498,6 +523,8 @@ export type ProgressStatus = 'ON_TRACK' | 'AT_RISK' | 'BEHIND' | 'COMPLETED'
 export interface CheckinEntry {
   goalId: ID
   actual?: string
+  /** OKR: progress % of the KPI owner's own sub-goals, by sub-goal id */
+  subProgress?: Record<ID, number>
   status?: ProgressStatus
   comment?: string
   blockers?: string
@@ -729,6 +756,8 @@ export interface AuditEntry {
 /* ---------------- Root persisted DB ---------------- */
 export interface Db {
   schemaVersion: number
+  /** company-level goal-setting model, set by the Product Owner only */
+  pmsModel: { model: PmsModel; updatedOn: ISODateTime | null; updatedBy: ID | null }
   /** simulated "today" (yyyy-mm-dd); null = real date */
   simToday: ISODate | null
   employees: Employee[]
@@ -748,6 +777,8 @@ export interface Db {
   cycles: Cycle[]
   sheets: GoalSheet[]
   goals: Goal[]
+  /** OKR: objectives employees created for themselves */
+  objectives: EmployeeObjective[]
   suggestions: Suggestion[]
   notifications: AppNotification[]
   competencies: Competency[]

@@ -12,6 +12,7 @@ import { useCurrentUser } from '../../store/hooks'
 import { markRead } from '../../domain/workflow'
 import { fmtDateTime } from '../../domain/utils'
 import { erpPersonaOf } from '../../domain/admin'
+import { isSuperAdmin } from '../../domain/model'
 import { toast } from '../../shared/components/feedback'
 import { DevPanel } from '../../shared/layout/DevPanel'
 import { ERP_MODULES, ERP_SHELL_ICONS, ERP_MENU_ICONS as GEN_ICONS } from './erpIcons'
@@ -162,7 +163,7 @@ export function ErpShell({ menu, children }: { menu: ErpMenuItem[]; children: Re
           <div className="pms-erp-avatar">{user?.name?.split(' ').map((p) => p[0]).slice(0, 2).join('')}</div>
           <div>
             <div className="fw-semibold">{user?.name}</div>
-            <small className="text-muted">{persona === 'PMS_ADMIN' ? 'PMS Admin' : persona === 'HRBP' ? 'HR Business Partner' : user?.designation}</small>
+            <small className="text-muted">{isSuperAdmin(user?.id) ? 'Super Admin' : persona === 'PMS_ADMIN' ? 'PMS Admin' : persona === 'HRBP' ? 'HR Business Partner' : user?.designation}</small>
           </div>
         </div>
         <button type="button" className="pms-erp-profile__item" onClick={() => { profileOp.current?.hide(); setDevOpen(true) }}>

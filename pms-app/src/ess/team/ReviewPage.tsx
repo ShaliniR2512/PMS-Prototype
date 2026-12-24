@@ -6,7 +6,7 @@ import { useCurrentUser } from '../../store/hooks'
 import type { Goal } from '../../domain/types'
 import { approveSheet, sendBackSheet, updateGoal, deleteGoal, addGoal, empName, cycleOf } from '../../domain/workflow'
 import { validateSheet, lookups } from '../../domain/rules'
-import { achievementPct } from '../../domain/scoring'
+import { goalPct, isOkr, objectiveOptions } from '../../domain/okr'
 import { fmtDateTime, sum } from '../../domain/utils'
 import { BreadcrumbHeader } from '../../shared/components/BreadcrumbHeader'
 import { SheetStatusBadge } from '../../shared/components/StatusBadge'
@@ -149,7 +149,7 @@ export function ReviewPage() {
               {prevGoals.map((g) => {
                 const uom = db.uoms.find((u) => u.id === g.uomId)
                 const actual = prevReview?.goals.find((x) => x.goalId === g.id)?.actual
-                const pct = achievementPct(g.target, actual, uom, db.directions.find((d) => d.id === g.directionId))
+                const pct = goalPct(db, g, actual)
                 return (
                   <div key={g.id} className="pms-prev-mini__item">
                     <div className="fw-semibold">{g.title}</div>
@@ -189,6 +189,8 @@ export function ReviewPage() {
 
       <GoalFormDrawer open={form.open} onClose={() => setForm((f) => ({ ...f, open: false }))} db={db} cycle={cycle} initial={form.initial}
         otherGoals={goals} title={form.title} asManager
+        objectives={isOkr(cycle) ? objectiveOptions(db, cycle, emp, goals) : undefined} ownerId={emp.id}
+        people={isOkr(cycle) ? db.employees.filter((e) => db.sheets.some((s) => s.cycleId === cycle.id && s.employeeId === e.id)).map((e) => ({ label: `${e.name} (${e.code})`, value: e.id })) : undefined}
         onSave={(g) => {
           const res = g.id
             ? run((d) => updateGoal(d, g.id!, g, me.id, true))

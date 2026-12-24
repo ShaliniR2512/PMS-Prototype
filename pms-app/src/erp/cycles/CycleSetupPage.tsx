@@ -7,9 +7,9 @@ import { run } from '../../store/db'
 import {
   audit, completeCycleIfDone, cycleDetailErrors, cycleTabState, PERIOD_OPTIONS, PHASE_LABEL, ruleErrors, saveCycle, yeStepErrors, type CycleTab,
 } from '../../domain/admin'
-import type { Cycle, Employee, GoalTemplate, PhaseKey } from '../../domain/types'
+import type { Cycle, Employee, GoalTemplate, Objective, PhaseKey } from '../../domain/types'
 import { closePhase, eligibleEmployees, launchPhase, meetsEligibilityCriteria } from '../../domain/workflow'
-import { fmtDate, fmtDateTime } from '../../domain/utils'
+import { fmtDate, fmtDateTime, uid } from '../../domain/utils'
 import { confirmDialog, toast } from '../../shared/components/feedback'
 import { useErp, NO_PERM } from '../useErp'
 import {
@@ -20,11 +20,14 @@ import { ApprovalForm, GoalRulesForm, InstructionsForm } from '../config/forms'
 import { CalibrationForm, CheckinsForm, ReviewTemplateForm } from '../config/reviewForms'
 import { closeReviewCycle } from '../../domain/review'
 import { CYCLE_BADGE } from './CyclesPage'
+import { MODEL_INFO } from '../../domain/model'
+import { isOkr } from '../../domain/okr'
 import { CategoryChip } from '../masters/CategoryPage'
 import { TargetField, showTarget } from '../pages/LibraryPage'
 
-const TABS: { key: CycleTab; label: string }[] = [
+const ALL_TABS: { key: CycleTab; label: string }[] = [
   { key: 'details', label: 'Details' }, { key: 'eligibility', label: 'Eligibility' }, { key: 'rules', label: 'Goal Rules' },
+  { key: 'objectives', label: 'Objectives' },
   { key: 'approval', label: 'Approval' }, { key: 'review', label: 'Check-in & Review' }, { key: 'notifications', label: 'Notifications' },
   { key: 'instructions', label: 'Instructions' }, { key: 'library', label: 'Library & Org Goals' }, { key: 'phases', label: 'Phases' },
 ]
@@ -63,6 +66,8 @@ export function CycleSetupPage() {
 
   const ro = !can('CYCLE', 'edit') || draft.status === 'CLOSED' || draft.status === 'ARCHIVED'
   const set = (p: Partial<Cycle>) => setDraft((d) => (d ? { ...d, ...p } : d))
+  // model-specific tabs: Objectives only for OKR cycles
+  const TABS = ALL_TABS.filter((t) => t.key !== 'objectives' || isOkr(draft))
   const blockers = TABS.filter((t) => state[t.key] === 'error')
   const save = () => {
     const r = run((d) => saveCycle(d, draft, me.id))
@@ -92,6 +97,7 @@ export function CycleSetupPage() {
         <GoalRulesForm value={draft.rules} onChange={(rules) => set({ rules })} disabled={ro} errors={ruleErrors(draft)} />
       </>
     ),
+    objectives: <ObjectivesTab c={draft} set={set} ro={ro} />,
     approval: (
       <>
         <Guide title="Inherited from Approval Workflow">Second-level approvers come from the rules in Personas & Access.</Guide>
@@ -122,7 +128,7 @@ export function CycleSetupPage() {
       <PageHeader
         title={draft.name || 'New cycle'}
         crumbs={['Cycle Setup', 'Performance Cycles', draft.reviewPeriod]}
-        sub={<><Badge text={CYCLE_BADGE[draft.status][0]} kind={CYCLE_BADGE[draft.status][1]} /> <span className="ms-2">{fmtDate(draft.startDate)} - {fmtDate(draft.endDate)}</span>{dirty && <span className="pms-erp-dirty">Unsaved changes</span>}</>}
+        sub={<><Badge text={CYCLE_BADGE[draft.status][0]} kind={CYCLE_BADGE[draft.status][1]} /> <span className="ms-2">{fmtDate(draft.startDate)} - {fmtDate(draft.endDate)}</span> <span className="pms-erp-model-tag ms-2" title="PMS model this cycle runs under">{MODEL_INFO[draft.model].label}</span>{dirty && <span className="pms-erp-dirty">Unsaved changes</span>}</>}
         actions={<>
           <button type="button" className="btn pms-erp-outline" onClick={() => nav('/erp/cycles')}><i className="pi pi-arrow-left me-1" /> Cycles</button>
           {!ro && <button type="button" className="btn btn-primary submit-button pms-erp-btn" disabled={!dirty} title={dirty ? undefined : 'No changes to save'} onClick={save}><i className="pi pi-save me-1" /> Save Draft</button>}
@@ -248,6 +254,54 @@ function EligibilityTab({ c, set, ro }: TabProps) {
         ]} />
       </ErpModal>
     </div>
+  )
+}
+
+/* ---------------- Objectives (OKR cycles only) ---------------- */
+function ObjectivesTab({ c, set, ro }: TabProps) {
+  const { db } = useErp()
+  const [edit, setEdit] = useState<{ i: number; o: Objective } | null>(null)
+  const list = c.orgObjectives
+  const used = (id: string) => db.goals.filter((g) => g.objectiveId === id && db.sheets.some((s) => s.id === g.sheetId && s.cycleId === c.id)).length
+  const ownCount = db.objectives.filter((o) => o.cycleId === c.id).length
+  const dup = edit && list.some((o, j) => j !== edit.i && o.title.trim().toLowerCase() === edit.o.title.trim().toLowerCase())
+  const err = edit && (!edit.o.title.trim() ? 'Objective is required.' : dup ? 'This objective already exists.' : undefined)
+  return (
+    <>
+      <Guide title="Organisation objectives">
+        Employees pick an objective for every KPI they set. List the organisation's objectives here; employees can also add their own,
+        and a manager's own objectives are offered to their team.{ownCount > 0 && <> Employees have added <b>{ownCount}</b> objective(s) of their own in this cycle.</>}
+      </Guide>
+      <table className="table pms-erp-mini-table">
+        <thead><tr><th>Objective</th><th>Description</th><th style={{ width: 110 }}>KPIs linked</th><th style={{ width: 110 }} /></tr></thead>
+        <tbody>
+          {list.length === 0 && <tr><td colSpan={4} className="text-muted">No organisation objectives. Employees will only be able to use their own and their manager's objectives.</td></tr>}
+          {list.map((o, i) => {
+            const n = used(o.id)
+            return (
+              <tr key={o.id}>
+                <td className="fw-semibold">{o.title}</td>
+                <td>{o.description || '-'}</td>
+                <td>{n}</td>
+                <td><RowActions onEdit={() => setEdit({ i, o: { ...o } })} canEdit={!ro}
+                  onDelete={() => (n ? toast.error('Objective in use', `${n} KPI(s) are linked to it. Move them to another objective first.`) : set({ orgObjectives: list.filter((_, j) => j !== i) }))} canDelete={!ro} /></td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+      {!ro && <button type="button" className="pms-erp-link" onClick={() => setEdit({ i: -1, o: { id: uid('obj'), title: '' } })}><i className="pi pi-plus" /> Add objective</button>}
+      <ErpModal open={!!edit} onClose={() => setEdit(null)} title={edit?.i === -1 ? 'Add objective' : 'Edit objective'}
+        footer={edit && <FormButtons secondary="Cancel" onSecondary={() => setEdit(null)} disabled={!!err}
+          onPrimary={() => { set({ orgObjectives: edit.i === -1 ? [...list, edit.o] : list.map((o, j) => (j === edit.i ? edit.o : o)) }); setEdit(null) }} />}>
+        {edit && (
+          <div className="row g-3">
+            <div className="col-12"><TextInput label="Objective" required value={edit.o.title} maxLength={150} error={edit.o.title ? err ?? undefined : undefined} placeholder="e.g. Delight and retain our customers" onChange={(v) => setEdit({ ...edit, o: { ...edit.o, title: v } })} /></div>
+            <div className="col-12"><TextArea label="Description" value={edit.o.description ?? ''} onChange={(v) => setEdit({ ...edit, o: { ...edit.o, description: v || undefined } })} /></div>
+          </div>
+        )}
+      </ErpModal>
+    </>
   )
 }
 

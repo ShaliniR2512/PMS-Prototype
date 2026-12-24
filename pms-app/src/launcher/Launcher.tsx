@@ -1,4 +1,5 @@
 /* Startup screen: choose the application (ERP / ESS), then the persona to act as. */
+import { isSuperAdmin, PRODUCT_OWNER } from '../domain/model'
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { applyPortalCss } from '../shared/portalCss'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -35,7 +36,7 @@ export function Launcher() {
 
   const people = useMemo(() => {
     const list = portal === 'ERP'
-      ? db.employees.filter((e) => db.pmsAdmins.includes(e.id) || db.hrbps.some((h) => h.employeeId === e.id))
+      ? [PRODUCT_OWNER, ...db.employees.filter((e) => db.pmsAdmins.includes(e.id) || db.hrbps.some((h) => h.employeeId === e.id))]
       : db.employees
     const s = q.toLowerCase()
     return list.filter((e) => !s || `${e.name} ${e.designation} ${e.department}`.toLowerCase().includes(s))
@@ -65,7 +66,7 @@ export function Launcher() {
         <h2 className="pms-launch__step"><span>1</span> Choose the application</h2>
         <div className="pms-launch__portals">
           {([
-            ['ERP', 'ERP · Admin Settings', 'Cycles, phases, goal library, masters and admin configuration. For PMS Admin and HRBP.', 'cog'],
+            ['ERP', 'ERP · Admin Settings', 'Cycles, phases, goal library, masters and admin configuration. For the Product Owner, PMS Admin and HRBP.', 'cog'],
             ['ESS', 'ESS · Employee Self Service', 'My Goals and My Team Goals: set goals, approve, check in and review. For employees and managers.', 'user'],
           ] as const).map(([k, t, d, ic]) => (
             <button key={k} type="button" className={`pms-portal ${portal === k ? 'is-selected' : ''}`} onClick={() => setPortal(k)}>
@@ -82,7 +83,7 @@ export function Launcher() {
             <h2 className="pms-launch__step"><span>2</span> Sign in as</h2>
             <p className="pms-hint">
               {portal === 'ERP'
-                ? 'ERP users are the PMS Admin and the HR Business Partner.'
+                ? 'ERP users are the Product Owner (super admin: sets the PMS model), the PMS Admin and the HR Business Partner.'
                 : 'Every employee from the mock Core HR org. Managers also see My Team Goals. Tip: open a second tab and sign in as the manager to test approvals.'}
             </p>
             <div className="_searchContainer_10iqu_1 mb-3" style={{ maxWidth: 360 }}>
@@ -91,15 +92,16 @@ export function Launcher() {
             </div>
             <div className="pms-people">
               {people.map((e) => {
-                const ps = personasOf(db, e.id)
+                const ps = isSuperAdmin(e.id) ? [] : personasOf(db, e.id)
                 const hint = portal === 'ESS' ? scenarioHint(db, e) : null
                 return (
                   <button type="button" key={e.id} className="pms-person" onClick={() => go(e.id)}>
                     <Avatar name={e.name} size={40} />
                     <span className="pms-person__body">
                       <span className="pms-person__name">{e.name}</span>
-                      <span className="pms-person__meta">{e.designation} · {e.department} · {e.grade}</span>
+                      <span className="pms-person__meta">{isSuperAdmin(e.id) ? 'Product vendor · not a client employee' : `${e.designation} · ${e.department} · ${e.grade}`}</span>
                       <span className="pms-person__tags">
+                        {isSuperAdmin(e.id) && <span className="pms-tag pms-tag--super_admin">Super Admin</span>}
                         {ps.filter((p) => portal === 'ERP' ? p === 'PMS_ADMIN' || p === 'HRBP' : p !== 'PMS_ADMIN' && p !== 'HRBP').map((p) => (
                           <span key={p} className={`pms-tag pms-tag--${p.toLowerCase()}`}>{PERSONA_LABEL[p]}</span>
                         ))}

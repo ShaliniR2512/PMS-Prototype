@@ -48,7 +48,10 @@ export function validateGoal(g: Partial<Goal>, cycle: Cycle, lk: Lookups): GoalE
   if (!g.title?.trim()) e.title = 'Title is required.'
   if (!g.description?.trim()) e.description = 'Description is required.'
   if (!g.categoryId) e.categoryId = 'Select a category.'
-  if (!g.kpi?.trim()) e.kpi = 'Add a KPI and target value to this goal.'
+  const okr = cycle.model === 'OKR'
+  // OKR: the goal itself is the KPI, so its title is the KPI name
+  if (!okr && !g.kpi?.trim()) e.kpi = 'Add a KPI and target value to this goal.'
+  if (okr && !g.objectiveId) e.objectiveId = 'Select the objective this KPI belongs to.'
   if (!g.uomId) e.uomId = 'Select a unit of measure.'
   if (!g.directionId) e.directionId = 'Select a target direction.'
   const uom = lk.uoms.find((u) => u.id === g.uomId)
@@ -70,6 +73,8 @@ export function validateGoal(g: Partial<Goal>, cycle: Cycle, lk: Lookups): GoalE
   const subs = g.subGoals ?? []
   if (r.allowCascading && subs.length > r.maxSubGoals) e.subGoals = `A goal can have at most ${r.maxSubGoals} sub-goal(s).`
   else if (subs.some((x) => !x.title.trim())) e.subGoals = 'Give every sub-goal a title.'
+  else if (okr && subs.some((x) => !x.assigneeId)) e.subGoals = 'Assign every sub-goal to an employee.'
+  else if (okr && r.targetMandatory && subs.some((x) => !String(x.target ?? '').trim())) e.subGoals = 'Give every sub-goal a target.'
   else if (g.startDate && g.endDate && subs.some((x) => x.dueDate && (x.dueDate < g.startDate! || x.dueDate > g.endDate!)))
     e.subGoals = 'Sub-goal due dates must fall within the goal\'s start and end dates.'
   return e

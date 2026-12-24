@@ -8,7 +8,8 @@ import type { CheckinEntry, ProgressStatus } from '../../domain/types'
 import {
   checkinIssues, checkinOf, checkinOpen, checkinPeriods, currentPeriod, elapsedPct, saveCheckin, STATUS_LABEL, submitCheckin, suggestStatus,
 } from '../../domain/review'
-import { achievementPct } from '../../domain/scoring'
+import { InputNumber } from 'primereact/inputnumber'
+import { goalPct, latestActual } from '../../domain/okr'
 import { fmtDate, fmtDateTime } from '../../domain/utils'
 import { BreadcrumbHeader } from '../../shared/components/BreadcrumbHeader'
 import { SelectField, TextAreaField, TextField } from '../../shared/components/Fields'
@@ -125,8 +126,9 @@ export function CheckinPage() {
           {goals.map((g, i) => {
             const e = entries.find((x) => x.goalId === g.id) ?? { goalId: g.id }
             const uom = db.uoms.find((u) => u.id === g.uomId)
-            const dir = db.directions.find((d) => d.id === g.directionId)
-            const pct = achievementPct(g.target, e.actual, uom, dir, cycle.reviewTemplate.achievementCap)
+            // OKR KPI with sub-goals: progress is the average of its sub-goals
+            const subs = cycle.model === 'OKR' ? g.subGoals ?? [] : []
+            const pct = goalPct(db, g, e.actual, cycle.reviewTemplate.achievementCap, subs.length ? e.subProgress ?? {} : undefined)
             const sug = suggestStatus(pct, elapsed)
             return (
               <div key={g.id} className="pms-card pms-ci-goal">
@@ -139,7 +141,25 @@ export function CheckinPage() {
                   <CategoryChip cat={db.categories.find((c) => c.id === g.categoryId)} />
                 </div>
                 <div className="pms-ci-goal__body">
-                  {show('actual') && <div className="pms-ci-goal__actual"><TextField label="Actual to date" required value={e.actual} disabled={!editable} placeholder={uom?.dataType === 'BOOLEAN' ? 'Yes / No' : uom?.dataType === 'DATE' ? 'Progress note' : 'e.g. 120'} onChange={(v) => setE(g.id, { actual: v })} /></div>}
+                  {show('actual') && subs.length > 0 && (
+                    <div className="pms-ci-goal__actual pms-ci-subs">
+                      <span className="pms-hint">Sub-goal progress</span>
+                      {subs.map((sg) => {
+                        const linked = sg.linkedGoalId ? db.goals.find((x) => x.id === sg.linkedGoalId) : undefined
+                        const lp = linked ? goalPct(db, linked, latestActual(db, linked.id), cycle.reviewTemplate.achievementCap) : null
+                        return (
+                          <div key={sg.id} className="pms-ci-sub">
+                            <span className="pms-ci-sub__title">{sg.title}{linked && <small> · {db.employees.find((x) => x.id === sg.assigneeId)?.name}</small>}</span>
+                            {linked ? <b title="From their own check-ins">{lp ?? '-'}%</b> : (
+                              <InputNumber value={e.subProgress?.[sg.id] ?? null} disabled={!editable} suffix="%" min={0} max={100} inputClassName="pms-weight-input" aria-label={`Progress of ${sg.title}`}
+                                onValueChange={(ev) => setE(g.id, { subProgress: { ...e.subProgress, [sg.id]: ev.value ?? 0 } })} />
+                            )}
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
+                  {show('actual') && subs.length === 0 && <div className="pms-ci-goal__actual"><TextField label="Actual to date" required value={e.actual} disabled={!editable} placeholder={uom?.dataType === 'BOOLEAN' ? 'Yes / No' : uom?.dataType === 'DATE' ? 'Progress note' : 'e.g. 120'} onChange={(v) => setE(g.id, { actual: v })} /></div>}
                   <div className="pms-ci-goal__prog">
                     <span className="pms-hint">Progress vs target</span>
                     <ProgressBar pct={pct} marker={elapsed} tone={e.status} />

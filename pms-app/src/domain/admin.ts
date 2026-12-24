@@ -413,7 +413,7 @@ export function newCycleDraft(db: Db, inp: NewCycleInput): Cycle {
     : { rules: db.config.goalRules, approval: db.config.approval, checkins: db.config.checkins, reviewTemplate: db.config.reviewTemplate, calibration: db.config.calibration, instructions: db.config.instructions }
   const ph = (key: PhaseKey) => ({ key, enabled: key === 'GOAL_SETTING', start: null, end: null, approvalTill: null, status: 'NOT_STARTED' as const })
   return {
-    id: '', name: inp.name.trim() || `Performance Cycle ${period}`, reviewPeriod: period, periodType: inp.periodType,
+    id: '', model: db.pmsModel.model, name: inp.name.trim() || `Performance Cycle ${period}`, reviewPeriod: period, periodType: inp.periodType,
     startDate, endDate, goalPlanName: `Goal Setting ${period}`, status: 'DRAFT',
     eligibility: src ? structuredClone(src.eligibility) : {
       legalEntities: [], businessUnits: [], departments: [], locations: [], grades: [], employeeTypes: ['Permanent', 'Contract'],
@@ -424,6 +424,7 @@ export function newCycleDraft(db: Db, inp: NewCycleInput): Cycle {
     instructions: structuredClone(base.instructions),
     libraryMode: src?.libraryMode ?? 'ALL', libraryGoalIds: src ? [...src.libraryGoalIds] : [],
     orgGoals: src ? structuredClone(src.orgGoals) : [],
+    orgObjectives: src ? structuredClone(src.orgObjectives ?? []) : [],
     phases: { GOAL_SETTING: ph('GOAL_SETTING'), MID_YEAR: ph('MID_YEAR'), YEAR_END: ph('YEAR_END') },
     createdOn: '',
   }
@@ -455,7 +456,7 @@ export function ruleErrors(c: Cycle): FieldErrors {
   return e
 }
 
-export type CycleTab = 'details' | 'eligibility' | 'rules' | 'approval' | 'review' | 'notifications' | 'instructions' | 'library' | 'phases'
+export type CycleTab = 'details' | 'eligibility' | 'rules' | 'objectives' | 'approval' | 'review' | 'notifications' | 'instructions' | 'library' | 'phases'
 
 /** Completion state per set-up tab: 'ok' | 'warn' (optional gap) | 'error' (blocks launch). */
 export function cycleTabState(db: Db, c: Cycle): Record<CycleTab, 'ok' | 'warn' | 'error'> {
@@ -467,6 +468,7 @@ export function cycleTabState(db: Db, c: Cycle): Record<CycleTab, 'ok' | 'warn' 
     details: Object.keys(cycleDetailErrors(db, c)).length ? 'error' : 'ok',
     eligibility: elig.length === 0 ? 'error' : elig.some((e) => !e.managerId) ? 'warn' : 'ok',
     rules: Object.keys(ruleErrors(c)).length ? 'error' : 'ok',
+    objectives: c.orgObjectives.length ? 'ok' : 'warn',
     approval: c.approval.approvalRequired ? 'ok' : 'warn',
     review: reviewTemplateErrors(db, c.reviewTemplate).length ? 'error' : calibrationErrors(c.calibration).length ? 'error' : 'ok',
     notifications: 'ok',

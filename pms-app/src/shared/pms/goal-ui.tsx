@@ -11,6 +11,7 @@ import { Slider } from 'primereact/slider'
 import type { Cycle, Db, Goal, GoalCategory, LockableField, SubGoal, TargetDirection, Uom } from '../../domain/types'
 import { validateGoal, lookups, canEditField, type GoalErrors } from '../../domain/rules'
 import { fmtDate, sum, uid } from '../../domain/utils'
+import { findObjective, isOkr, OBJECTIVE_KIND_LABEL, type ObjectiveRef } from '../../domain/okr'
 import { DateField, SelectField, TextAreaField, TextField, Info } from '../components/Fields'
 
 /* ---------- formatting ---------- */
@@ -29,7 +30,7 @@ export function formatValue(v: string | undefined, uom?: Uom) {
 
 const FIELD_LABEL: Record<string, string> = {
   title: 'Title', description: 'Description', categoryId: 'Category', kpi: 'KPI', uomId: 'Unit', directionId: 'Direction',
-  target: 'Target', weight: 'Weight', baseline: 'Baseline', startDate: 'Start date', endDate: 'End date', threshold: 'Threshold', stretch: 'Stretch', subGoals: 'Sub-goals',
+  target: 'Target', weight: 'Weight', baseline: 'Baseline', startDate: 'Start date', endDate: 'End date', threshold: 'Threshold', stretch: 'Stretch', subGoals: 'Sub-goals', objectiveId: 'Objective',
 }
 
 export const SOURCE_TAG: Record<Goal['source'], { label: string; icon: string; cls: string }> = {
@@ -72,6 +73,8 @@ interface CardProps {
   weightEnabled?: boolean
   footer?: ReactNode
   highlight?: boolean
+  /** OKR: hide the objective line (the page already groups KPIs by objective) */
+  hideObjective?: boolean
 }
 
 export function GoalCard(p: CardProps) {
@@ -83,6 +86,11 @@ export function GoalCard(p: CardProps) {
   const [w, setW] = useState<number | null>(g.weight)
   useEffect(() => setW(g.weight), [g.weight])
   const changed = (f: string) => p.showChanges && g.changes?.some((c) => c.field === f)
+  const cycle = db.cycles.find((c) => c.id === db.sheets.find((s) => s.id === g.sheetId)?.cycleId)
+  const okr = isOkr(cycle)
+  const objective = okr && cycle ? findObjective(db, cycle, g.objectiveId) : undefined
+  const ownerId = db.sheets.find((s) => s.id === g.sheetId)?.employeeId
+  const personName = (id?: string) => db.employees.find((e) => e.id === id)?.name ?? '-'
 
   return (
     <div className={`pms-goal ${revise ? 'is-revise' : ''} ${g.needsConfirmation ? 'is-pending' : ''} ${p.highlight ? 'is-highlight' : ''}`} id={`goal-${g.id}`}>
@@ -105,12 +113,17 @@ export function GoalCard(p: CardProps) {
           {p.review?.onDelete && <button type="button" className="ws-action-btn ws-action-btn-reject" title="Remove goal" onClick={p.review.onDelete}><i className="pi pi-trash" /></button>}
         </div>
       </div>
+      {okr && !p.hideObjective && (
+        <div className={`pms-goal__objective ${changed('objectiveId') ? 'is-changed' : ''}`}>
+          <i className="pi pi-bullseye" /> Objective: <b>{objective?.title ?? 'Not selected'}</b>
+        </div>
+      )}
       <h6 className={`pms-goal__title ${changed('title') ? 'is-changed' : ''}`}>{g.title}</h6>
       <p className="pms-goal__desc">{g.description}</p>
       <div className="pms-goal__measure">
-        <div className={changed('kpi') ? 'is-changed' : ''}><span>KPI</span><b>{g.kpi}</b></div>
+        {!okr && <div className={changed('kpi') ? 'is-changed' : ''}><span>KPI</span><b>{g.kpi}</b></div>}
         <div><span>Unit · Direction</span><b>{uom?.name ?? '-'} · {dir?.name ?? '-'}</b></div>
-        <div><span>Baseline</span><b>{formatValue(g.baseline, uom)}</b></div>
+        <div><span>{okr ? 'Start value' : 'Baseline'}</span><b>{formatValue(g.baseline, uom)}</b></div>
         <div className={changed('target') ? 'is-changed' : ''}><span>Target</span><b className="pms-target">{formatValue(g.target, uom)}</b></div>
         <div><span>Period</span><b>{fmtDate(g.startDate)} - {fmtDate(g.endDate)}</b></div>
         {p.weightEnabled !== false && (
@@ -144,6 +157,7 @@ export function GoalCard(p: CardProps) {
             {g.subGoals.map((sg) => (
               <li key={sg.id}>
                 <b>{sg.title}</b>
+                {okr && sg.assigneeId && <span> · {sg.assigneeId === ownerId ? 'Self' : <>Assigned to <b>{personName(sg.assigneeId)}</b> (KPI on their sheet)</>}</span>}
                 {sg.target && <span> · Target {sg.target}</span>}
                 {sg.dueDate && <span> · Due {fmtDate(sg.dueDate)}</span>}
               </li>
@@ -202,6 +216,10 @@ function formatChange(field: string, v: string, uom: Uom | undefined, db: Db) {
   if (field === 'uomId') return db.uoms.find((c) => c.id === v)?.name ?? v
   if (field === 'directionId') return db.directions.find((c) => c.id === v)?.name ?? v
   if (field === 'startDate' || field === 'endDate') return fmtDate(v)
+  if (field === 'objectiveId') {
+    const c = db.cycles.find((x) => x.orgObjectives.some((o) => o.id === v)) ?? db.cycles.find((x) => db.objectives.some((o) => o.id === v && o.cycleId === x.id))
+    return (c && findObjective(db, c, v)?.title) ?? v
+  }
   return v.length > 40 ? v.slice(0, 40) + '…' : v
 }
 
@@ -221,7 +239,9 @@ export function TargetInput({ label, uom, value, onChange, error, locked, requir
 }
 
 /* ---------- Goal form drawer (S-E4) ---------- */
-export type GoalDraft = Partial<Goal>
+/** `newObjective`: OKR, title of an objective the employee is creating with this KPI (objectiveId is NEW_OBJECTIVE). */
+export type GoalDraft = Partial<Goal> & { newObjective?: string }
+export const NEW_OBJECTIVE = '__new'
 
 interface FormProps {
   open: boolean
@@ -235,6 +255,12 @@ interface FormProps {
   alignOptions?: { label: string; value: string }[]
   title: string
   asManager?: boolean
+  /** OKR: objectives to pick from, and whether the user may add one of their own */
+  objectives?: ObjectiveRef[]
+  canAddObjective?: boolean
+  /** OKR: people a sub-goal can be assigned to, and the KPI owner (shown as "Self") */
+  people?: { label: string; value: string }[]
+  ownerId?: string
   onSave: (g: GoalDraft, addAnother: boolean) => boolean
 }
 
@@ -257,8 +283,10 @@ export function GoalFormDrawer(p: FormProps) {
   const uom = p.db.uoms.find((u) => u.id === g.uomId)
   const fromLibrary = g.source === 'LIBRARY'
   const lockedF = (f: LockableField) => !p.asManager && !canEditField(g as Goal, f)
-  const set = <K extends keyof Goal>(k: K, v: Goal[K]) => setG((x) => {
+  const okr = isOkr(p.cycle)
+  const set = <K extends keyof GoalDraft>(k: K, v: GoalDraft[K]) => setG((x) => {
     const n = { ...x, [k]: v }
+    if (okr && k === 'title') n.kpi = v as string
     if (k === 'uomId') {
       const u = p.db.uoms.find((uu) => uu.id === v)
       if (u && n.directionId && !u.allowedDirectionIds.includes(n.directionId)) n.directionId = u.allowedDirectionIds[0]
@@ -273,6 +301,7 @@ export function GoalFormDrawer(p: FormProps) {
   const setSub = (i: number, patch: Partial<SubGoal>) => setSubs(subs.map((x, j) => (j === i ? { ...x, ...patch } : x)))
   // shown when the cycle allows cascading, or to let existing sub-goals be tidied after it was turned off
   const showSubs = rules.allowCascading || subs.length > 0
+  const people = (p.people ?? []).map((o) => (o.value === p.ownerId ? { ...o, label: `Self (${o.label})` } : o))
 
   const others = sum(p.otherGoals.filter((o) => o.id !== g.id).map((o) => o.weight))
   const remaining = rules.totalWeight - others - (Number(g.weight) || 0)
@@ -283,12 +312,13 @@ export function GoalFormDrawer(p: FormProps) {
   )
   const dir: TargetDirection | undefined = p.db.directions.find((d) => d.id === g.directionId)
 
+  const newObjErr = okr && g.objectiveId === NEW_OBJECTIVE && !g.newObjective?.trim() ? 'Enter your objective.' : undefined
   const save = (another: boolean) => {
     setTouched(true)
-    const e = validateGoal(g, p.cycle, lk)
+    const e = { ...validateGoal(g, p.cycle, lk), ...(newObjErr ? { objectiveId: newObjErr } : {}) }
     setErrors(e)
     if (Object.values(e).some(Boolean)) return
-    if (p.onSave(g, another) && another) { setG({ ...p.initial }); setTouched(false); setErrors({}) }
+    if (p.onSave(okr ? { ...g, kpi: g.title } : g, another) && another) { setG({ ...p.initial }); setTouched(false); setErrors({}) }
   }
 
   const libBadge = fromLibrary ? <span className="pms-from-lib">From library</span> : null
@@ -302,10 +332,23 @@ export function GoalFormDrawer(p: FormProps) {
           </div>
         )}
         <section>
-          <h6 className="pms-form__h"><span>1</span> Goal</h6>
+          <h6 className="pms-form__h"><span>1</span> {okr ? 'Objective & KPI' : 'Goal'}</h6>
           <div className="row g-3">
+            {okr && (
+              <div className="col-12">
+                <SelectField label="Objective" required value={g.objectiveId} onChange={(v) => set('objectiveId', v)} error={errors.objectiveId} filter
+                  options={[
+                    ...(p.objectives ?? []).map((o) => ({ label: `${o.title} · ${OBJECTIVE_KIND_LABEL[o.kind]}`, value: o.id })),
+                    ...(p.canAddObjective ? [{ label: '+ Add my own objective', value: NEW_OBJECTIVE }] : []),
+                  ]}
+                  info="The objective this KPI contributes to. Pick an organisation or manager objective, or add your own." />
+                {g.objectiveId === NEW_OBJECTIVE && (
+                  <div className="mt-2"><TextField label="My objective" required value={g.newObjective} maxLength={150} onChange={(v) => set('newObjective', v)} error={touched ? newObjErr : undefined} placeholder="e.g. Make month-end close effortless" /></div>
+                )}
+              </div>
+            )}
             <div className="col-12">
-              <TextField label="Goal title" required value={g.title} onChange={(v) => set('title', v)} error={errors.title} locked={lockedF('title')} badge={libBadge} maxLength={120} placeholder="e.g. Reduce month-end closing days" />
+              <TextField label={okr ? 'KPI' : 'Goal title'} required value={g.title} onChange={(v) => set('title', v)} error={errors.title} locked={lockedF('title')} badge={libBadge} maxLength={120} placeholder={okr ? 'e.g. Close the books within 3 working days' : 'e.g. Reduce month-end closing days'} />
             </div>
             <div className="col-12">
               <TextAreaField label="Description" required value={g.description} onChange={(v) => set('description', v)} error={errors.description} locked={lockedF('description')} placeholder="What will you do and why does it matter?" />
@@ -326,11 +369,11 @@ export function GoalFormDrawer(p: FormProps) {
         </section>
 
         <section>
-          <h6 className="pms-form__h"><span>2</span> Measure <small>one KPI, one unit, one target</small></h6>
+          <h6 className="pms-form__h"><span>2</span> Measure <small>{okr ? 'a metric (unit, start value, target) or a milestone (Yes / No unit)' : 'one KPI, one unit, one target'}</small></h6>
           <div className="row g-3">
-            <div className="col-12">
+            {!okr && <div className="col-12">
               <TextField label="KPI" required value={g.kpi} onChange={(v) => set('kpi', v)} error={errors.kpi} locked={lockedF('kpi')} placeholder={uom?.exampleKpi ? `e.g. ${uom.exampleKpi}` : 'What will you measure?'} />
-            </div>
+            </div>}
             <div className="col-md-6">
               <SelectField label="Unit of measure" required value={g.uomId} onChange={(v) => set('uomId', v)} error={errors.uomId} locked={lockedF('uom')}
                 options={p.db.uoms.filter((u) => u.active).map((u) => ({ label: u.name, value: u.id }))}
@@ -341,12 +384,12 @@ export function GoalFormDrawer(p: FormProps) {
                 options={dirOptions} info={dir?.description ?? 'How achievement is calculated at year-end.'} />
             </div>
             <div className="col-md-6">
-              <TargetInput label="Baseline" uom={uom} value={g.baseline} onChange={(v) => set('baseline', v)} error={errors.baseline}
+              <TargetInput label={okr ? 'Start value' : 'Baseline'} uom={uom} value={g.baseline} onChange={(v) => set('baseline', v)} error={errors.baseline}
                 hint="Optional. Shows your manager how stretching the target is." />
             </div>
             <div className="col-md-6">
               <TargetInput label="Target" required={rules.targetMandatory} uom={uom} value={g.target} onChange={(v) => set('target', v)} error={errors.target} locked={lockedF('target')}
-                info="The value you commit to. Achievement % at year-end is calculated from this." />
+                info={okr && subs.length ? 'With sub-goals, this KPI\'s progress is the average progress of its sub-goals.' : 'The value you commit to. Achievement % at year-end is calculated from this.'} />
             </div>
           </div>
         </section>
@@ -377,12 +420,17 @@ export function GoalFormDrawer(p: FormProps) {
 
         {showSubs && (
           <section>
-            <h6 className="pms-form__h"><span>4</span> Sub-goals <small>{rules.allowCascading ? `optional · up to ${rules.maxSubGoals} per goal` : 'cascading is turned off for this cycle: existing sub-goals can be edited or removed'}</small></h6>
+            <h6 className="pms-form__h"><span>4</span> Sub-goals <small>{rules.allowCascading ? `optional · up to ${rules.maxSubGoals} per ${okr ? 'KPI' : 'goal'}` : 'cascading is turned off for this cycle: existing sub-goals can be edited or removed'}</small></h6>
+            {okr && <p className="pms-hint mb-2">Assign each sub-goal to yourself or to a colleague. A colleague gets it as a KPI on their own goal sheet. This KPI's progress is the average progress of its sub-goals.</p>}
             {subs.map((sg, i) => (
               <div key={sg.id} className="row g-2 pms-subgoal-row">
-                <div className="col-md-5"><TextField label={`Sub-goal ${i + 1}`} required value={sg.title} maxLength={120} placeholder="e.g. Automate bank reconciliation" onChange={(v) => setSub(i, { title: v })} /></div>
-                <div className="col-md-3"><TextField label="Target" value={sg.target} placeholder="Optional" onChange={(v) => setSub(i, { target: v || undefined })} /></div>
-                <div className="col-md-3"><DateField label="Due date" value={sg.dueDate} min={g.startDate ?? p.cycle.startDate} max={g.endDate ?? p.cycle.endDate} onChange={(v) => setSub(i, { dueDate: v || undefined })} /></div>
+                <div className={okr ? 'col-md-4' : 'col-md-5'}><TextField label={`Sub-goal ${i + 1}`} required value={sg.title} maxLength={120} placeholder="e.g. Automate bank reconciliation" onChange={(v) => setSub(i, { title: v })} /></div>
+                {okr && (
+                  <div className="col-md-3"><SelectField label="Assigned to" required value={sg.assigneeId} filter options={people} onChange={(v) => setSub(i, { assigneeId: v })}
+                    hint={sg.linkedGoalId ? 'On their goal sheet' : undefined} /></div>
+                )}
+                <div className={okr ? 'col-md-2' : 'col-md-3'}><TextField label="Target" required={okr && rules.targetMandatory} value={sg.target} placeholder={okr && rules.targetMandatory ? undefined : 'Optional'} onChange={(v) => setSub(i, { target: v || undefined })} /></div>
+                <div className={okr ? 'col-md-2' : 'col-md-3'}><DateField label="Due date" value={sg.dueDate} min={g.startDate ?? p.cycle.startDate} max={g.endDate ?? p.cycle.endDate} onChange={(v) => setSub(i, { dueDate: v || undefined })} /></div>
                 <div className="col-md-1 pms-subgoal-row__del">
                   <button type="button" className="ws-action-btn ws-action-btn-reject" title="Remove sub-goal" onClick={() => setSubs(subs.filter((_, j) => j !== i))}><i className="pi pi-trash" /></button>
                 </div>
@@ -390,7 +438,7 @@ export function GoalFormDrawer(p: FormProps) {
             ))}
             {errors.subGoals && <small className="p-error d-block mb-2">{errors.subGoals}</small>}
             {rules.allowCascading && (subs.length < rules.maxSubGoals
-              ? <button type="button" className="btn-outline-secondary px-3" onClick={() => setSubs([...subs, { id: uid('sg'), title: '' }])}><i className="pi pi-plus" /> Add sub-goal</button>
+              ? <button type="button" className="btn-outline-secondary px-3" onClick={() => setSubs([...subs, { id: uid('sg'), title: '', assigneeId: okr ? p.ownerId : undefined }])}><i className="pi pi-plus" /> Add sub-goal</button>
               : <small className="pms-hint">Maximum of {rules.maxSubGoals} sub-goal(s) reached.</small>)}
           </section>
         )}

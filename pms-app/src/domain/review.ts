@@ -9,7 +9,8 @@ import type {
   CalibrationPool, Checkin, CheckinEntry, Competency, Cycle, Db, Employee, FeedbackNote, ID, Level3, Nomination,
   ProgressStatus, RatingScale, ReviewForm, ReviewStatus,
 } from './types'
-import { achievementPct, suggestRating } from './scoring'
+import { suggestRating } from './scoring'
+import { goalPct } from './okr'
 import { emp, eligibleEmployees, notify, nowISO, reportees, todayISO, type Result } from './workflow'
 import { daysBetween, fill, round, uid } from './utils'
 
@@ -148,7 +149,11 @@ export function checkinIssues(db: Db, ci: Pick<Checkin, 'entries' | 'summary' | 
   const out: string[] = []
   goals.forEach((g) => {
     const e = ci.entries.find((x) => x.goalId === g.id)
-    if ((ci.kind === 'REGULAR' || f.actual) && !e?.actual?.trim()) out.push(`Enter the actual to date for '${g.title}'.`)
+    // OKR KPI with sub-goals: progress comes from them; the owner enters % for their own ones
+    const own = c.model === 'OKR' && g.subGoals?.length ? g.subGoals.filter((sg) => !sg.linkedGoalId) : null
+    if (own) {
+      if ((ci.kind === 'REGULAR' || f.actual) && own.some((sg) => typeof e?.subProgress?.[sg.id] !== 'number')) out.push(`Enter progress for each of your sub-goals under '${g.title}'.`)
+    } else if ((ci.kind === 'REGULAR' || f.actual) && !e?.actual?.trim()) out.push(`Enter the actual to date for '${g.title}'.`)
     if ((ci.kind === 'REGULAR' || f.status) && !e?.status) out.push(`Choose a status for '${g.title}'.`)
     if ((ci.kind === 'REGULAR' || f.comment) && !e?.comment?.trim()) out.push(`Add a comment for '${g.title}'.`)
   })
@@ -334,12 +339,12 @@ export function reviewScores(db: Db, f: ReviewForm, who: 'self' | 'manager'): Sc
   const scale = scaleOf(db, c)
   const goals: GoalScore[] = f.goals.map((rg) => {
     const g = db.goals.find((x) => x.id === rg.goalId)
-    const uom = db.uoms.find((u) => u.id === g?.uomId)
-    const dir = db.directions.find((d) => d.id === g?.directionId)
-    const pct = g ? achievementPct(g.target, rg.actual, uom, dir, t.achievementCap) : null
+    // goalPct = achievement vs target, or (OKR) the average of the KPI's sub-goals
+    const pct = g ? goalPct(db, g, rg.actual, t.achievementCap) : null
     const calc = t.ratingMethod === 'MANUAL' ? undefined : suggestRating(pct, scale)?.value
     const chosen = who === 'self' ? rg.selfRating : t.ratingMethod === 'CALCULATED' ? calc : rg.managerRating
-    return { goalId: rg.goalId, title: g?.title ?? '', weight: g?.weight ?? 0, pct, calc, rating: chosen ?? calc }
+    // weightage off: every goal counts equally
+    return { goalId: rg.goalId, title: g?.title ?? '', weight: c.rules.weightageEnabled ? g?.weight ?? 0 : 1, pct, calc, rating: chosen ?? calc }
   })
   const rated = goals.filter((g) => typeof g.rating === 'number')
   const tw = rated.reduce((a, b) => a + b.weight, 0)
@@ -376,7 +381,8 @@ export function selfIssues(db: Db, f: ReviewForm): { msg: string; ref?: string }
   const out: { msg: string; ref?: string }[] = []
   f.goals.forEach((rg) => {
     const g = db.goals.find((x) => x.id === rg.goalId)
-    if (!rg.actual?.trim()) out.push({ msg: `Enter the final result for '${g?.title}'.`, ref: rg.goalId }) // R17
+    const fromSubs = c.model === 'OKR' && !!g?.subGoals?.length // OKR: result comes from the sub-goals
+    if (!fromSubs && !rg.actual?.trim()) out.push({ msg: `Enter the final result for '${g?.title}'.`, ref: rg.goalId }) // R17
     else if (self && (!rg.selfRating || !rg.selfComment?.trim())) out.push({ msg: `Add a self-rating and comment for '${g?.title}'.`, ref: rg.goalId }) // R19
   })
   if (self) f.competencies.forEach((k) => {
@@ -495,7 +501,8 @@ export function managerIssues(db: Db, f: ReviewForm): { msg: string; ref?: strin
   const out: { msg: string; ref?: string }[] = []
   f.goals.forEach((rg) => {
     const g = sc.goals.find((x) => x.goalId === rg.goalId)!
-    if (!rg.actual?.trim()) out.push({ msg: `Final actual missing for '${g.title}'. Send it back to the employee or enter it.`, ref: rg.goalId })
+    const fromSubs = c.model === 'OKR' && !!db.goals.find((x) => x.id === rg.goalId)?.subGoals?.length
+    if (!fromSubs && !rg.actual?.trim()) out.push({ msg: `Final actual missing for '${g.title}'. Send it back to the employee or enter it.`, ref: rg.goalId })
     if (t.ratingMethod !== 'CALCULATED' && !rg.managerRating) out.push({ msg: `Rate '${g.title}'.`, ref: rg.goalId })
     if (t.ratingMethod === 'HYBRID' && rg.managerRating && g.calc !== undefined && rg.managerRating !== g.calc) {
       if (t.overrideLimit > 0 && Math.abs(rg.managerRating - g.calc) > t.overrideLimit) out.push({ msg: `'${g.title}': you can change the calculated rating (${g.calc}) by at most ±${t.overrideLimit}.`, ref: rg.goalId })
